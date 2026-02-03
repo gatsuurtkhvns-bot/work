@@ -1,0 +1,12 @@
+# Python & Django
+__pycache__/
+*.py[cod]
+venv/
+.env
+
+# Өгөгдлийн сан
+db.sqlite3
+
+# Excel файлууд (Мал эмнэлэг, Жингийн импорт)
+*.xlsx
+*.xls
