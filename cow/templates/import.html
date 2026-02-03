@@ -1,0 +1,15 @@
+<html>
+    <body>
+        {% block content %}
+            <div style="padding: 20px;">
+                <h2>Малын бүртгэл импортлох (Excel)</h2>
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="file" name="excel_file" accept=".xlsx, .xls" required>
+                    <button type="submit" class="btn btn-primary">Хуулах</button>
+                </form>
+            </div>
+            {% endblock %}
+    </body>
+</html>
+    

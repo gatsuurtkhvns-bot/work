@@ -1,0 +1,331 @@
+from django.db import models
+from django.utils import timezone
+from dateutil.relativedelta import relativedelta
+from decimal import Decimal
+from django.core.exceptions import ValidationError
+from django.contrib.auth.models import AbstractUser
+import uuid
+
+class Users(AbstractUser): # AbstractUser-аас удамшуулна
+    groups = models.ManyToManyField(
+        'auth.Group',
+        related_name='cow_user_set', # Энэ нэрийг өөрчилж байна
+        blank=True,
+        help_text='The groups this user belongs to.',
+        verbose_name='groups',
+    )
+    user_permissions = models.ManyToManyField(
+        'auth.Permission',
+        related_name='cow_user_permissions_set', # Энэ нэрийг өөрчилж байна
+        blank=True,
+        help_text='Specific permissions for this user.',
+        verbose_name='user permissions',
+    )
+    ROLE_ADMIN= 'AD'
+    ROLE_MALCHIN= 'MA'
+    ROLE_MALCHIN_TUSLAH= 'MAT'
+    ROLE_MAL_ZUICH= 'MZ'
+    ROLE_MAL_EMCH= 'ME'
+    ROLE_TOO_BURTGEL= 'TB'
+    ROLE_IN_CHOICES=[
+        (ROLE_ADMIN, 'АДМИН'),
+        (ROLE_MALCHIN, 'МАЛЧИН'),
+        (ROLE_MALCHIN_TUSLAH, 'ТУСЛАХ МАЛЧИН'),
+        (ROLE_MAL_ZUICH, 'МАЛ ЗҮЙЧ'),
+        (ROLE_MAL_EMCH, 'МАЛЫН ЭМЧ'),
+        (ROLE_TOO_BURTGEL, 'ТОО БҮРТГЭГЧ'),
+    ]
+    GENDER_CHOICES = [
+        ('M', 'Эр'),
+        ('F', 'Эм'),
+    ]
+    gender= models.CharField(max_length=1, choices = GENDER_CHOICES, default='M')
+    birth_date = models.DateField(null=True, blank=True, verbose_name="Төрсөн огноо")
+    role = models.CharField(max_length=4, choices = ROLE_IN_CHOICES, default=ROLE_MALCHIN)
+    phone = models.CharField(max_length=20, blank=True, null=True)
+    def __str__(self):
+        return f"{self.username} - {self.get_role_display()}"
+
+class Herd(models.Model):
+    name = models.CharField(max_length=100) # Жишээ нь: "Улаан толгойн бухын сүрэг"
+    location = models.CharField(max_length=200, verbose_name="Бэлчээр бүс")
+    description = models.TextField()
+    herders = models.ManyToManyField(Users, related_name='herds', verbose_name="Хариуцсан малчид")
+    def __str__(self):
+        return self.name
+    
+class SireGroup(models.Model):
+    name = models.CharField(max_length=100, verbose_name="Бухын сүргийн нэр")
+    # Нэг сүрэгт олон бух байж болно, нэг бух олон сүрэгт орж болно
+    bulls = models.ManyToManyField('Cow', limit_choices_to={'gender': 'M'}, related_name='sire_groups')
+    description = models.TextField(blank=True)
+
+    def __str__(self):
+        return self.name    
+    
+class Breed(models.Model):
+    name = models.CharField(max_length=100, verbose_name="Үүлдрийн нэр")
+    origin = models.CharField(max_length=100, verbose_name="Гарал үүсэл")
+    description = models.TextField(blank=True)
+
+    def __str__(self):
+        return self.name
+    
+class Color(models.Model):
+    name = models.CharField(max_length=100, verbose_name="Зүсний нэр")
+    description = models.TextField(blank=True)
+
+    def __str__(self):
+        return self.name
+    
+class Cow(models.Model):
+    GENDER_CHOICES = [
+        ('M', 'Эр (Бух)'),
+        ('F', 'Эм (Үнээ)'),
+    ]
+    STATE1 = 'ЭР'
+    STATE2 = 'ҮНЭЭ'
+    STATE3 = 'ТӨЛ'
+    STATE_IN_CHOICES=[
+        (STATE1, 'ЭР'),
+        (STATE2, 'ҮНЭЭ'),
+        (STATE3, 'ТӨЛ'),
+    ]
+
+    chip = models.CharField(max_length=20, unique=True, null=True, blank=True, verbose_name="Чип")
+    birth_date = models.DateField()
+    birk = models.IntegerField(unique=True, null=True, blank=True, verbose_name="Бирк")
+    gender= models.CharField(max_length=1, choices = GENDER_CHOICES, default='F')
+    state = models.CharField(max_length=10, choices = STATE_IN_CHOICES, default=STATE3)
+    picture =  models.ImageField(upload_to='livestock_images/', null=True, blank=True)
+    last_update = models.DateTimeField(auto_now=True, null=True)
+
+    # Өөртэй нь холбох хэсэг (Self-referential ForeignKey)
+    mother = models.ForeignKey(
+        'self', 
+        on_delete=models.SET_NULL, 
+        null=True, 
+        blank=True, 
+        related_name='calves_from_mother',
+        verbose_name="Эх үнээ"
+    )
+
+    # Хэрэв эцэг нь тодорхойгүй, бүлэг бухнаас гарсан бол (Байгалийн сүрэг)
+    sire_group = models.ForeignKey(
+        'SireGroup', 
+        on_delete=models.SET_NULL, 
+        null=True, 
+        blank=True, 
+        related_name='calves',
+        verbose_name="Эцэг бухын сүрэг"
+    )
+
+    # Хэрэв зохиомол хээлтүүлэг бол (Үрийн мэдээлэл хадгалах)
+    semen_id = models.CharField(
+        max_length=100, 
+        null=True, 
+        blank=True, 
+        verbose_name="Үрийн код (Зохиомол)"
+    )
+
+    # Хээлтүүлгийн төрлийг тодорхойлох (Шүүлтүүр хийхэд хэрэгтэй)
+    BREEDING_METHODS = [
+        ('NAT', 'Байгалийн'),
+        ('AI', 'Зохиомол'),
+    ]
+    breeding_method = models.CharField(
+        max_length=3, 
+        choices=BREEDING_METHODS, 
+        default='NAT'
+    )
+
+    @property
+    def age_display(self):
+        if not self.birth_date:
+            return "Тодорхойгүй" 
+        
+        today = timezone.now().date()
+        diff = relativedelta(today, self.birth_date)
+        
+        if diff.years > 0:
+            return f"{diff.years} нас {diff.months} сар"
+        else:
+            return f"{diff.months} сар"
+
+    @property
+    def age_in_months(self):
+        if not self.birth_date:
+            return 0
+        today = timezone.now().date()
+        diff = relativedelta(today, self.birth_date)
+        return diff.years * 12 + diff.months
+    
+    @property
+    def latest_weight(self):
+        """Хамгийн сүүлд хэмжигдсэн жинг буцаана"""
+        last_record = self.weights.first()
+        return f"{last_record.weight} кг" if last_record else "Хэмжилтгүй"
+
+    # Хадгалах үеийн логик (Override Save Method)
+    def save(self, *args, **kwargs):
+        # Зөвхөн шинээр тугал (бичлэг) үүсэж байгаа үед ажиллана
+        if not self.pk and self.mother:
+            # Эхийнх нь хамгийн сүүлийн хээлтүүлгийн түүхийг харна
+            # 'inseminations' нь Insemination модел дээрх related_name байх ёстой
+            last_insemination = self.mother.inseminations.order_by('-date').first()
+            
+            if last_insemination:
+                if last_insemination.insemination_type == 'ai':
+                    # ЗОХИОМОЛ: Сүрэг холбохгүй, үрийн кодыг хадгална
+                    self.breeding_method = 'AI'
+                    self.semen_id = last_insemination.semen_code
+                    self.sire_group = None 
+                else:
+                    # БАЙГАЛИЙН: Хээлтүүлэгт бүртгэгдсэн сүргийг шууд холбоно
+                    self.breeding_method = 'NAT'
+                    self.sire_group = last_insemination.sire_group
+                    self.semen_id = None
+        super().save(*args, **kwargs)
+
+    herd = models.ForeignKey('Herd', on_delete=models.CASCADE, related_name='cattle', verbose_name="Харьяалагдах сүрэг", null=True)
+    breed = models.ForeignKey('Breed', on_delete=models.PROTECT, verbose_name="Үүлдэр", null=True, unique=True)
+    color = models.ForeignKey('Color', on_delete=models.PROTECT, verbose_name="Малын зүс", null=True, unique=True)
+    
+    @property
+    def is_currently_sick(self):
+        # Хамгийн сүүлийн эрүүл мэндийн бүртгэл нь 'sick' эсвэл 'treating' байгаа эсэхийг шалгана
+        last_record = self.health_history.last()
+        if last_record and last_record.status in ['sick', 'treating', 'quarantine']:
+            return True
+        return False
+
+    def __str__(self):
+        return str(self.chip)
+    
+    def get_analysis(self): # Энэ функц энд байх нь илүү тохиромжтой
+        logs = self.weight_logs.all()[:2]
+        if logs.count() < 2:
+            return "Мэдээлэл дутуу"
+        current_weight = logs[0].weight
+        previous_weight = logs[1].weight
+        weight_diff = current_weight - previous_weight
+        
+        if weight_diff < 0:
+            return f"⚠️ АНХААР: Жин {abs(weight_diff)}кг хасагдсан!"
+        if current_weight >= Decimal('350.00'):
+            return "✅ МАХЛАХ БОЛОМЖТОЙ"
+        return "📈 ӨСӨЛТ ХЭВИЙН"
+
+class IDHistory(models.Model):
+    cow = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='id_history')
+    old_birk = models.CharField(max_length=50, verbose_name="Хуучин Бирк")
+    old_chip = models.CharField(max_length=50, null=True, blank=True, verbose_name="Хуучин Чип")
+    change_date = models.DateTimeField(auto_now_add=True, verbose_name="Солигдсон огноо")
+    reason = models.CharField(max_length=255, verbose_name="Шалтгаан")
+    changed_by = models.ForeignKey('Users', on_delete=models.SET_NULL, null=True, verbose_name="Бүртгэсэн ажилтан")
+
+    class Meta:
+        verbose_name = "Дугаар солилтын түүх"
+        verbose_name_plural = "Дугаар солилтын түүхүүд"
+
+class Insemination(models.Model):
+    TYPE_CHOICES = [('natural', 'Байгалийн'), ('ai', 'Зохиомол')]
+    cow = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='inseminations', limit_choices_to={'gender': 'F'})
+    insemination_type = models.CharField(max_length=10, choices=TYPE_CHOICES)
+    date = models.DateField(verbose_name="Хээлтүүлсэн огноо")
+    
+    # Байгалийн хээлтүүлэгт ашиглах сүрэг
+    sire_group = models.ForeignKey('SireGroup', on_delete=models.SET_NULL, null=True, blank=True)
+    
+    semen_code = models.CharField(max_length=100, blank=True, null=True, verbose_name="Үрийн код/бухын нэр")
+    source_company = models.CharField(max_length=100, blank=True, null=True)
+
+    def clean(self):
+        # Логик шалгалтыг энд хийнэ
+        if self.insemination_type == 'ai' and self.sire_group:
+            raise ValidationError("Зохиомол хээлтүүлэгт сүрэг сонгохгүй.")
+        if self.insemination_type == 'natural' and not self.sire_group:
+            raise ValidationError("Байгалийн хээлтүүлэгт сүрэг заавал сонгоно.")
+
+    def __str__(self):
+        # Энд tag_number биш chip ашигласан тул засав
+        return f"{self.cow.chip} - {self.get_insemination_type_display()}"
+
+class HealthRecord(models.Model):
+    STATUS_CHOICES = [
+        ('sick', 'Өвчтэй'),
+        ('treating', 'Эмчилгээ хийгдэж буй'),
+        ('recovered', 'Эдгэрсэн'),
+        ('quarantine', 'Тусгаарласан'),
+    ]
+
+    cattle = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='health_history')
+    diagnosis = models.CharField(max_length=200, verbose_name="Өвчний онош")
+    symptoms = models.TextField(verbose_name="Шинж тэмдэг", blank=True)
+    treatment = models.TextField(verbose_name="Хийгдэж буй эмчилгээ", blank=True)
+
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='sick')
+    
+    discovered_date = models.DateField(default=timezone.now, verbose_name="Илэрсэн огноо")
+    recovered_date = models.DateField(null=True, blank=True, verbose_name="Эдгэрсэн огноо")
+    
+    vet_notes = models.TextField(verbose_name="Эмчийн тэмдэглэл", blank=True)
+
+    class Meta:
+        verbose_name = "Эрүүл мэндийн бүртгэл"
+        verbose_name_plural = "Эрүүл мэндийн бүртгэлүүд"
+
+    def __str__(self):
+        return f"{self.cattle.chip} - {self.diagnosis} ({self.get_status_display()})"   
+
+class WeightLog(models.Model):
+    cattle = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='weights')
+    weight = models.DecimalField(max_digits=6, decimal_places=2, verbose_name="Жин (кг)")
+    date_measured = models.DateField(auto_now_add=True, verbose_name="Хэмжсэн огноо")
+    
+    # Жин хэмжих үеийн нөхцөл байдал
+    note = models.CharField(max_length=255, blank=True, verbose_name="Тэмдэглэл (Тэжээл нэмсэн, вакцин г.м)")
+
+    class Meta:
+        ordering = ['-date_measured'] # Хамгийн сүүлийн жинг эхэнд харуулна
+
+    def __str__(self):
+        return f"{self.cattle.chip}: {self.weight}kg ({self.date_measured})" 
+    
+class LivestockExit(models.Model):
+    EXIT_TYPES = [
+        ('DEATH', 'HХорогдол (Үхсэн)'),
+        ('SLAUGHTER', 'Нядалгаа (Махны үйлдвэр)'),
+        ('SALE', 'Борлуулалт'),
+        ('LOST', 'Гээгдсэн/Алга болсон'),
+    ]
+
+    cow = models.OneToOneField('Cow', on_delete=models.CASCADE, related_name='exit_record')
+    exit_type = models.CharField(max_length=20, choices=EXIT_TYPES, verbose_name="Хорогдлын төрөл")
+    date = models.DateField(default=timezone.now, verbose_name="Огноо")
+    reason = models.TextField(verbose_name="Шалтгаан/Онош", help_text="Журмын дагуу малын эмчийн оношийг бичнэ")
+    
+    # Журмын дагуу акт үйлдсэн комисс эсвэл хариуцсан хүмүүс
+    approved_by_vet = models.ForeignKey('Users', on_delete=models.SET_NULL, null=True, 
+                                        related_name='approved_exits', verbose_name="Малын эмч")
+    witness_malchin = models.ForeignKey('Users', on_delete=models.SET_NULL, null=True, 
+                                        related_name='witnessed_exits', verbose_name="Хариуцсан малчин")
+    
+    document_no = models.CharField(max_length=50, unique=True, verbose_name="Актны дугаар")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Малын хорогдлын акт"
+        verbose_name_plural = "Малын хорогдлын актууд"
+
+    def save(self, *args, **kwargs):
+        # Акт үүсмэгц тухайн малыг идэвхгүй болгоно
+        self.cow.is_active = False
+        self.cow.save()
+        super().save(*args, **kwargs)    
+
+
+
+
+
+
