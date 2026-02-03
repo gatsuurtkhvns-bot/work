@@ -188,8 +188,8 @@ class Cow(models.Model):
         super().save(*args, **kwargs)
 
     herd = models.ForeignKey('Herd', on_delete=models.CASCADE, related_name='cattle', verbose_name="Харьяалагдах сүрэг", null=True)
-    breed = models.ForeignKey('Breed', on_delete=models.PROTECT, verbose_name="Үүлдэр", null=True, unique=True)
-    color = models.ForeignKey('Color', on_delete=models.PROTECT, verbose_name="Малын зүс", null=True, unique=True)
+    breed = models.ForeignKey('Breed', on_delete=models.PROTECT, verbose_name="Үүлдэр", null=True)
+    color = models.ForeignKey('Color', on_delete=models.PROTECT, verbose_name="Малын зүс", null=True)
     
     @property
     def is_currently_sick(self):
