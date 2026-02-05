@@ -34,6 +34,7 @@ urlpatterns = [
     path('dashboard/', cowview.dashboard, name='dashboard'),
     path('import-cattle/', cowview.import_cattle_excel, name='import_cattle_excel'),
     path('changechip/', cowview.changechip_view, name='changechip'),
+    path('bulk_edit_cows/', cowview.bulk_edit_cows, name='bulk_edit_cows'),
     path('', include('cow.urls')),
     path('', cowview.dashboard_view, name='dashboard'), # Нүүр хуудас
 ]

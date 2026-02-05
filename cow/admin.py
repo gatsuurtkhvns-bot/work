@@ -10,8 +10,6 @@ from django.utils.safestring import mark_safe
 
 @admin.register(Users)
 class UsersAdmin(admin.ModelAdmin):
-    # Хэрэв та models.py дээр 'name' гэж зарлаагүй бол 'first_name' гэж бичнэ
-    # Хэрэв та models.py дээр 'name' гэж зарласан бол түүнийгээ зөв бичсэн эсэхээ шалгаарай
     list_display = ('username', 'first_name', 'last_name', 'role', 'phone') 
     list_filter = ('role', 'gender')
 
@@ -49,11 +47,9 @@ class CowResource(resources.ModelResource):
     class Meta:
         model = Cow
         exclude = ('id', 'breed_id', 'color_id', 'mother_id', 'herd_id', 'sire_group_id') # 'id' талбарыг импортоос хасах. Ингэснээр Django өөрөө auto-increment хийнэ.
-        # 2. Таних үндсэн талбар. Хэрэв дата хоосон бол 'birk' эсвэл 'chip' ашиглах нь зөв.
         import_id_fields = ('birk',)  # Биркийг таних үндсэн талбар болгоно
-        # 3. Багануудын дарааллыг Excel-тэйгээ яг тааруулж бичнэ
-        fields = ('birk', 'chip', 'breed', 'gender', 'birth_date', 'state', 'herd', 'color')
-        
+        # Багануудын дарааллыг Excel-тэйгээ яг тааруулж бичнэ
+        fields = ('birk', 'chip', 'breed', 'gender', 'birth_date', 'state', 'herd', 'color') 
         skip_unchanged = True
         report_skipped = True
         
@@ -105,16 +101,16 @@ class CowResource(resources.ModelResource):
             # Django Admin үүнийг харахдаа мөр бүрийг <li> таг дотор хийж харуулна
             raise ValidationError(errors_to_show)
                        
-# Админ хэсэгт Resource-оо холбох
-class CowAdmin(ImportExportModelAdmin):
-    resource_class = CowResource
+# # Админ хэсэгт Resource-оо холбох
+# class CowAdmin(ImportExportModelAdmin):
+#     resource_class = CowResource
 
-    # Алдаа гарвал Traceback харуулахгүй, зөвхөн алдааны мэдээллийг харуулна
-    import_export_change_list_template = 'admin/import_export/change_list_import_export.html'
+#     # Алдаа гарвал Traceback харуулахгүй, зөвхөн алдааны мэдээллийг харуулна
+#     import_export_change_list_template = 'admin/import_export/change_list_import_export.html'
 
-    def get_instance(self, instance_loader, row):
-        # Хэрэв id байхгүй бол шинээр үүсгэх гэж оролдох тохиргоо
-        return False
+#     def get_instance(self, instance_loader, row):
+#         # Хэрэв id байхгүй бол шинээр үүсгэх гэж оролдох тохиргоо
+#         return False
     
 # 2. Эхлээд Inline ангийг зарлана (ЧУХАЛ!)
 class IDHistoryInline(admin.TabularInline):
@@ -179,8 +175,35 @@ class HealthRecordAdmin(admin.ModelAdmin):
     list_filter = ('status', 'discovered_date')
     search_fields = ('cattle__chip', 'diagnosis')
 
+class WeightLogResource(resources.ModelResource):
+    # cow = fields.Field(
+    #     column_name='EID',  # Excel файл дээрх чип баганын нэр
+    #     attribute='cow',
+    #     widget=ForeignKeyWidget(Cow, 'chip') # Cow моделийн 'chip' талбараар хайна
+    # )
+    cow = fields.Field(column_name='EID', attribute='cattle', widget=ForeignKeyWidget(Cow, 'chip'))
+    weight = fields.Field(column_name='Weight', attribute='weight')
+    date = fields.Field(column_name='Date', attribute='date_measured')
+
+    class Meta:
+        model = WeightLog
+        fields = ('cow', 'weight','date')
+        # ЭНД АНХААР: import_id_fields-ийг хоосон орхивол Django мөр болгоныг 
+        # шинэ өгөгдөл (new record) гэж үзээд шууд нэмнэ. id нэхэхгүй.
+        import_id_fields = ()
+        # exclude = ('VID','Time','Gain')
+        skip_unchanged = True
+        report_skipped = True
+
 @admin.register(WeightLog)
-class WeightLogAdmin(admin.ModelAdmin):
+class WeightLogAdmin(ImportExportModelAdmin):
+    resource_class = WeightLogResource
+    # list_display = [field.name for field in WeightLog._meta.fields]
+    list_display = ('cattle', 'weight', 'date_measured')
+    print(list_display)
+    search_fields = ('cow__birk', 'cow__chip')
+
+class WeightRecordAdmin(admin.ModelAdmin):
     list_display = ('cattle', 'weight', 'date_measured', 'get_growth_analysis')
     list_filter = ('date_measured',)
     

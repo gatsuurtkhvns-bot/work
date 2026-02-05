@@ -2,11 +2,13 @@ import openpyxl
 import pandas as pd
 from django.db import transaction
 from django.contrib import messages
-from .models import Cow, Breed, Color, Herd, LivestockExit, Insemination
+from .models import Cow, Breed, Color, Herd, LivestockExit, Insemination,WeightLog
 from django.shortcuts import redirect, render
 from django.http import HttpResponse
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Count
+from django.db.models import Count, OuterRef, Subquery
+from .filters import CowFilter
+from django.forms import modelformset_factory
 
 # Зөвхөн Админ, Тоо бүртгэгч, Мал зүйч нарт эрх өгөх функц
 def can_import_excel(user):
@@ -64,7 +66,7 @@ def import_cattle_excel(request):
             messages.error(request, f"Алдаа гарлаа: {str(e)}")
     return render(request, 'import.html')
 
-#  #iish newtrehiin tuld login huudsar damjina gsn utgatai
+#iish newtrehiin tuld login huudsar damjina gsn utgatai
 def dashboard(request):
     # 1. Нэвтэрсэн малчны хариуцаж буй сүргүүдийг авах
     # 'herds' нь Herd модел дээрх Users-тэй холбогдсон related_name
@@ -124,6 +126,49 @@ def changechip_view(request):
             messages.info(request, "Өөрчлөлт хийгдсэнгүй.")
             return redirect(f"{request.path}?q={query}&search_type={search_type}")            
     return render(request, 'changechip.html', {'cow': cow, 'query': query})
+
+def bulk_edit_cows(request):
+    # Эхлээд бүх малаа авна. Хэрэв Cow.objects.all() хоосон бол хүснэгт хоосон байна.
+    all_cows = Cow.objects.all().select_related('herd')
+    
+    # Шүүлтүүрийг бүх мал дээрээ ажиллуулна
+    cow_filter = CowFilter(request.GET, queryset=all_cows)
+    
+    # 1. Сүүлийн хээлтүүлгийн огноог Subquery-аар авах (Зөвхөн харах зорилгоор)
+    latest_insem_sq = Insemination.objects.filter(
+        cow=OuterRef('cattle_id') # WeightLog-оос Cow руу холбогдоно
+    ).order_by('-date').values('date')[:1]
+
+    # 2. WeightLog-оор шүүнэ. Гэхдээ Cow-ийн мэдээллээр шүүх тул select_related ашиглана.
+    queryset = WeightLog.objects.select_related('cattle').annotate(
+        last_insem_date=Subquery(latest_insem_sq)
+    )
+
+    # 3. Formset үүсгэх (Одоо WeightLog учраас weight, note хоёулаа олдоно)
+    WeightFormSet = modelformset_factory(WeightLog, fields=('weight', 'note'), extra=0)
+
+    if request.method == 'POST':
+        formset = WeightFormSet(request.POST, queryset=queryset)
+        if formset.is_valid():
+            formset.save()
+            return redirect('success_url_name') # Амжилттай болсны дараа очих хуудас
+    else:
+        formset = WeightFormSet(queryset=queryset)
+
+    formset = WeightFormSet(queryset=cow_filter.qs) # Энд filter.qs байх ёстой 
+    
+    # 4. Formset-ийг зөвхөн шүүгдсэн (cow_filter.qs) малуудаар үүсгэнэ
+    CowFormSet = modelformset_factory(Cow, fields=('gender',), extra=0) 
+    # (Жич: 'gender' биш модель дээр чинь байгаа өөр засах талбар байж болно)
+    
+    formset = CowFormSet(queryset=cow_filter.qs)
+
+    print("-----------",formset,"-----------")
+    
+    return render(request, 'bulk_edit_cows.html', {
+        'filter': cow_filter,
+        'formset': formset
+    })
 
 def farm_report(request):
     all_cattle = Cow.objects.all()

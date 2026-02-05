@@ -31,7 +31,12 @@ SECRET_KEY = 'django-insecure-$lfsz6kf^uo_6x(6z7w2@rfx0x0r#n*&ny&5l-4dee3wmglcy4
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['unconducive-elinor-slavish.ngrok-free.dev', 'localhost', '127.0.0.1']
+
+# Ngrok-ийн хаягийг итгэмжлэгдсэн эх сурвалж гэж бүртгэнэ
+CSRF_TRUSTED_ORIGINS = [
+    'https://unconducive-elinor-slavish.ngrok-free.dev',
+]
 
 AUTH_USER_MODEL = 'cow.Users'
 

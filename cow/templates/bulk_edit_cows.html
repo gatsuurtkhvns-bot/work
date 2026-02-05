@@ -1,0 +1,48 @@
+<div style="display: flex; gap: 20px;">
+    <div style="width: 250px; border: 1px solid #ccc; padding: 15px;">
+        <h3>Шүүлтүүр</h3>
+        <form method="get">
+           <label>Сүрэг сонгох:</label>
+            {{ filter.form.herd }} <button type="submit" style="padding: 5px 15px; background: #007bff; color: white; border: none;">
+                Хайх
+            </button>
+            <a href="?">Бүгдийг харах</a>
+        </form>
+    </div>
+
+    <div style="flex: 1;">
+        <form method="post">
+            {% csrf_token %}
+            {{ formset.management_form }}
+            <table border="1">
+                <thead>
+                    <tr>
+                        <th>Чип</th>
+                        <th>Сүрэг</th>
+                        <th>Нас (Харах)</th>
+                        <th>Сүүлийн жин (Харах)</th>
+                        <th>Засах талбар</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for form in formset %}
+                    <tr>
+                        <td>{{ form.instance.chip }} {{ form.id }}</td>
+                        <td>{{ form.instance.herd.name }}</td> <td>{{ form.gender }}</td>
+                        <td>{{ form.instance.get_age }}</td>
+                        <td>{{ form.instance.last_weight }}</td>
+                        <td>{{ form.note }}</td> </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="3" style="text-align: center; padding: 20px;">
+                            Энэ сүрэгт мал бүртгэлгүй байна.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <br>
+            <button type="submit" class="btn-green">Бүгдийг хадгалах</button>
+        </form>
+    </div>
+</div>

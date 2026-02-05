@@ -43,6 +43,11 @@ class Users(AbstractUser): # AbstractUser-аас удамшуулна
     birth_date = models.DateField(null=True, blank=True, verbose_name="Төрсөн огноо")
     role = models.CharField(max_length=4, choices = ROLE_IN_CHOICES, default=ROLE_MALCHIN)
     phone = models.CharField(max_length=20, blank=True, null=True)
+    
+    class Meta:
+        verbose_name = "Ажилчин"
+        verbose_name_plural = "Бүртгэл Ажилчид"
+
     def __str__(self):
         return f"{self.username} - {self.get_role_display()}"
 
@@ -51,6 +56,11 @@ class Herd(models.Model):
     location = models.CharField(max_length=200, verbose_name="Бэлчээр бүс")
     description = models.TextField()
     herders = models.ManyToManyField(Users, related_name='herds', verbose_name="Хариуцсан малчид")
+    
+    class Meta:
+        verbose_name = "Сүрэг"
+        verbose_name_plural = "Сүрэг зб"
+
     def __str__(self):
         return self.name
     
@@ -59,7 +69,9 @@ class SireGroup(models.Model):
     # Нэг сүрэгт олон бух байж болно, нэг бух олон сүрэгт орж болно
     bulls = models.ManyToManyField('Cow', limit_choices_to={'gender': 'M'}, related_name='sire_groups')
     description = models.TextField(blank=True)
-
+    class Meta:
+        verbose_name = "Бух сүрэг"
+        verbose_name_plural = "Бух сүрэг зб"
     def __str__(self):
         return self.name    
     
@@ -67,36 +79,42 @@ class Breed(models.Model):
     name = models.CharField(max_length=100, verbose_name="Үүлдрийн нэр")
     origin = models.CharField(max_length=100, verbose_name="Гарал үүсэл")
     description = models.TextField(blank=True)
-
+    class Meta:
+        verbose_name = "Үүлдэр"
+        verbose_name_plural = "Бүртгэл Үүлдэр"
     def __str__(self):
         return self.name
     
 class Color(models.Model):
     name = models.CharField(max_length=100, verbose_name="Зүсний нэр")
     description = models.TextField(blank=True)
+    
+    class Meta:
+        verbose_name = "Малын зүс"
+        verbose_name_plural = "Бүртгэл Малын зүс"
 
     def __str__(self):
         return self.name
     
 class Cow(models.Model):
     GENDER_CHOICES = [
-        ('M', 'Эр (Бух)'),
-        ('F', 'Эм (Үнээ)'),
+        ('эр', 'F'),
+        ('эм', 'M'),
     ]
-    STATE1 = 'ЭР'
-    STATE2 = 'ҮНЭЭ'
-    STATE3 = 'ТӨЛ'
+    STATE1 = 'хэвийн'
+    STATE2 = 'хэвийн биш'
+    STATE3 = 'үхсэн'
     STATE_IN_CHOICES=[
-        (STATE1, 'ЭР'),
-        (STATE2, 'ҮНЭЭ'),
-        (STATE3, 'ТӨЛ'),
+        (STATE1, 'хэвийн'),
+        (STATE2, 'хэвийн биш'),
+        (STATE3, 'үхсэн'),
     ]
 
     chip = models.CharField(max_length=20, unique=True, null=True, blank=True, verbose_name="Чип")
     birth_date = models.DateField()
-    birk = models.IntegerField(unique=True, null=True, blank=True, verbose_name="Бирк")
-    gender= models.CharField(max_length=1, choices = GENDER_CHOICES, default='F')
-    state = models.CharField(max_length=10, choices = STATE_IN_CHOICES, default=STATE3)
+    birk = models.CharField(max_length=20, null=True, blank=True, verbose_name="Бирк")
+    gender= models.CharField(max_length=2, choices = GENDER_CHOICES, default='эм')
+    state = models.CharField(max_length=10, choices = STATE_IN_CHOICES, default=STATE1)
     picture =  models.ImageField(upload_to='livestock_images/', null=True, blank=True)
     last_update = models.DateTimeField(auto_now=True, null=True)
 
@@ -138,6 +156,10 @@ class Cow(models.Model):
         choices=BREEDING_METHODS, 
         default='NAT'
     )
+
+    class Meta:
+        verbose_name = "Үхэр"
+        verbose_name_plural = "Бүртгэл Үхэр"
 
     @property
     def age_display(self):
@@ -215,7 +237,7 @@ class Cow(models.Model):
         if current_weight >= Decimal('350.00'):
             return "✅ МАХЛАХ БОЛОМЖТОЙ"
         return "📈 ӨСӨЛТ ХЭВИЙН"
-
+    
 class IDHistory(models.Model):
     cow = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='id_history')
     old_birk = models.CharField(max_length=50, verbose_name="Хуучин Бирк")
@@ -239,6 +261,10 @@ class Insemination(models.Model):
     
     semen_code = models.CharField(max_length=100, blank=True, null=True, verbose_name="Үрийн код/бухын нэр")
     source_company = models.CharField(max_length=100, blank=True, null=True)
+    
+    class Meta:
+        verbose_name = "Хээлтүүлэг"
+        verbose_name_plural = "Хээлтүүлэг бүртгэл"
 
     def clean(self):
         # Логик шалгалтыг энд хийнэ
@@ -279,7 +305,7 @@ class HealthRecord(models.Model):
         return f"{self.cattle.chip} - {self.diagnosis} ({self.get_status_display()})"   
 
 class WeightLog(models.Model):
-    cattle = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='weights')
+    cattle = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='weights', verbose_name="Чип №")
     weight = models.DecimalField(max_digits=6, decimal_places=2, verbose_name="Жин (кг)")
     date_measured = models.DateField(auto_now_add=True, verbose_name="Хэмжсэн огноо")
     
@@ -287,6 +313,8 @@ class WeightLog(models.Model):
     note = models.CharField(max_length=255, blank=True, verbose_name="Тэмдэглэл (Тэжээл нэмсэн, вакцин г.м)")
 
     class Meta:
+        verbose_name = "Малын жин бүртгэл"
+        verbose_name_plural = "Малын жин бүртгэлүүд"
         ordering = ['-date_measured'] # Хамгийн сүүлийн жинг эхэнд харуулна
 
     def __str__(self):
