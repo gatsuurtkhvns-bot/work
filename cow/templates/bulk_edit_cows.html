@@ -1,48 +1,87 @@
-<div style="display: flex; gap: 20px;">
-    <div style="width: 250px; border: 1px solid #ccc; padding: 15px;">
-        <h3>Шүүлтүүр</h3>
-        <form method="get">
-           <label>Сүрэг сонгох:</label>
-            {{ filter.form.herd }} <button type="submit" style="padding: 5px 15px; background: #007bff; color: white; border: none;">
-                Хайх
-            </button>
-            <a href="?">Бүгдийг харах</a>
-        </form>
-    </div>
+<html>
+    <body>
+        <div style="display: flex; gap: 20px;">
+            <div style="width: 250px; border: 1px solid #ccc; padding: 15px;">
+                <h3>Шүүлтүүр</h3>
+                <form method="get">
+                    <div style="margin-bottom: 10px;">
+                        <label>Сүрэг сонгох:</label><br>
+                        {{ filter.form.herd }} 
+                    </div>
 
-    <div style="flex: 1;">
-        <form method="post">
-            {% csrf_token %}
-            {{ formset.management_form }}
-            <table border="1">
-                <thead>
-                    <tr>
-                        <th>Чип</th>
-                        <th>Сүрэг</th>
-                        <th>Нас (Харах)</th>
-                        <th>Сүүлийн жин (Харах)</th>
-                        <th>Засах талбар</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for form in formset %}
-                    <tr>
-                        <td>{{ form.instance.chip }} {{ form.id }}</td>
-                        <td>{{ form.instance.herd.name }}</td> <td>{{ form.gender }}</td>
-                        <td>{{ form.instance.get_age }}</td>
-                        <td>{{ form.instance.last_weight }}</td>
-                        <td>{{ form.note }}</td> </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="3" style="text-align: center; padding: 20px;">
-                            Энэ сүрэгт мал бүртгэлгүй байна.
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-            <br>
-            <button type="submit" class="btn-green">Бүгдийг хадгалах</button>
-        </form>
-    </div>
-</div>
+                    <div style="margin-bottom: 10px;">
+                        <label>Хүйс сонгох:</label><br>
+                        {{ filter.form.gender }}
+                    </div>
+                    <!-- 1	Бух	Эр	
+                        2	Үнээ	Эм	36 сараас дээш
+                        3	Тугалтай үнээ	Эм	Тугалсаны дараахь үнээ
+                        4	Тугалах үнээ	Эм	Хээлтэй үнээ
+                        5	Сувай үнээ	Эм	Хээлтүүлэгт оруулах үнээ
+                        6	Саалийн үнээ	Эм 	Сүүний чиглэл үнээ
+                        7	Гунж	Эм	24-36 сар
+                        8	Шүдлэн	Эм,Эр	18-24 сар
+                        9	Бяруу	Эм,Эр	0.8-18 сар эхээс ялгагдсан 
+                        10	Нялх тугал	Эм,Эр	0-0.8 сар -->
+
+                    <div style="margin-bottom: 10px;">
+                        <label>Насаар нь шүүх (сараар):</label><br>
+                        {{ filter.form.age }}
+                    </div>
+
+                    <div style="margin-bottom: 10px;">
+                        <label>Хээлтэй эсэх:</label><br>
+                        {{ filter.form.is_pregnant }}
+                    </div>
+
+                    <button type="submit" style="padding: 5px 15px; background: #007bff; color: white; border: none; cursor: pointer; width: 100%;">
+                        Хайх
+                    </button>
+                    <div style="margin-top: 10px; text-align: center;">
+                        <a href="?">Бүгдийг харах</a>
+                    </div>
+                </form>
+            </div>
+
+            <div style="flex: 1;">
+                <form method="post">
+                    {% csrf_token %}
+                    {{ formset.management_form }}
+                    <table border="1">
+                        <thead>
+                            <tr>
+                                <th>Чип</th>
+                                <th>Бирк</th>
+                                <th>Сүрэг</th>
+                                <th>Хүйс </th>
+                                <th>Нас (сар) </th>
+                                <th>Сүүлийн жин</th>
+                                <th>Засах талбар</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for form in formset %}
+                            <tr>
+                                <td>{{ form.instance.chip }} {{ form.id }}</td>
+                                <td>{{ form.instance.birk }}</td>
+                                <td>{{ form.instance.herd.name }}</td> 
+                                <td>{{ form.gender }}</td>
+                                <td>{{ form.instance.age_in_months }}</td>
+                                <td>{{ form.instance.latest_weight }}</td>
+                                <td>{{ form.note }}</td> </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="3" style="text-align: center; padding: 20px;">
+                                    Тухайн шүүлтийн дагуу мал олдсонгүй.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <br>
+                    <button type="submit" class="btn-green">Бүгдийг хадгалах</button>
+                </form>
+            </div>
+        </div>
+    </body>
+</html>

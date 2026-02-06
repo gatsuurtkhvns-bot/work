@@ -163,7 +163,7 @@ def bulk_edit_cows(request):
     
     formset = CowFormSet(queryset=cow_filter.qs)
 
-    print("-----------",formset,"-----------")
+    # print("-----------",formset,"-----------")
     
     return render(request, 'bulk_edit_cows.html', {
         'filter': cow_filter,

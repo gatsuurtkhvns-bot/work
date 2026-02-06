@@ -60,8 +60,13 @@ class CowResource(resources.ModelResource):
                 row[key] = None
             
         birk_val = row.get('birk')
+        row['birka'] = str(birk_val).strip() if birk_val and str(birk_val).strip() != "" else None
+        
         chip_val = row.get('chip')
-        chip_val_str = str(chip_val).lower() if chip_val else ""
+        row['chip'] = str(chip_val).strip()
+        # Хэрэв текст нь "чиплээгүй" эсвэл хоосон байвал шууд None болгоно
+        if row['chip'].lower() in ["чиплээгүй", "", "nan", "none"]:
+            row['chip'] = None
 
         breed_name = row.get('breed') # эсвэл row[5]
         if breed_name:
@@ -78,33 +83,20 @@ class CowResource(resources.ModelResource):
             # 3. Excel-ийн текстийг ID-гаар нь сольж Cow модельд өгөхөд бэлдэнэ
             row['color'] = color_obj.id 
 
-        if "чиплээгүй" or "" in chip_val_str :
-            chip_val = None
-
         # Өгөгдлийн сангаас мал хайх
         cow = Cow.objects.filter(birk=birk_val).first()
-
         if cow:
             # 1. Хэрэв өмнө нь чиптэй байсан бол солигдсон эсэхийг шалгах
-            if cow.chip and chip_val and str(cow.chip) != str(chip_val):
-                # Алдааг шууд шидэхгүй, жагсаалтад нэмнэ
-                self.validation_errors.append(
-                    f" {birk_val} Бирктэй малын чип солигдсон байна: ({cow.chip} -> {chip_val})"
-                )
-            # 2. Хэрэв өмнө нь чипгүй байсан бол Excel-ээс чип оноох
-            elif not cow.chip and chip_val:
-                # 'row' доторх утга автоматаар хадгалагдах тул энд гараар save хийх шаардлагагүй
+            if cow.chip and row['chip'] and str(cow.chip) != str(row['chip']):
+                self.validation_errors.append(f" {birk_val} Бирктэй малын чип солигдсон байна: ({cow.chip} -> {chip_val})")
+            # 2. Хэрэв өмнө нь чипгүй байсан бол Excel-с none утгаар авна
+            elif not cow.chip and row['chip']:
                 pass
 
     def after_import(self, dataset, result, **kwargs):
         # Импорт дууссаны дараа (эсвэл оролдох явцад) алдаа байвал бүгдийг нь гаргана
         if self.validation_errors:
-            # HTML-ийн <br> таг ашиглан шинэ мөр авна
-            errors_to_show = [
-                "Импорт зогслоо! Дараах малуудын чип зөрүүтэй байна:",
-            ] + self.validation_errors
-           
-            # Django Admin үүнийг харахдаа мөр бүрийг <li> таг дотор хийж харуулна
+            errors_to_show = ["Импорт зогслоо! Дараах малуудын чип зөрүүтэй байна:"] + self.validation_errors
             raise ValidationError(errors_to_show)
                        
 # # Админ хэсэгт Resource-оо холбох

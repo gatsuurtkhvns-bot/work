@@ -98,8 +98,8 @@ class Color(models.Model):
     
 class Cow(models.Model):
     GENDER_CHOICES = [
-        ('эр', 'F'),
-        ('эм', 'M'),
+        ('эр', 'эр'),
+        ('эм', 'эм'),
     ]
     STATE1 = 'хэвийн'
     STATE2 = 'хэвийн биш'
@@ -162,9 +162,8 @@ class Cow(models.Model):
         verbose_name_plural = "Бүртгэл Үхэр"
         constraints = [
             models.UniqueConstraint(
-                fields=['chip'], 
-                condition=models.Q(chip__isnull=False), 
-                name='unique_chip_when_not_null'
+                fields=['chip', 'birk'], 
+                name='unique_chip_birk_combo'
             )
         ]
 
