@@ -16,11 +16,11 @@ class UsersAdmin(admin.ModelAdmin):
 # 1. Excel импорт хийх нөөц (Resource) тохиргоо
 class CowResource(resources.ModelResource):
     # ForeignKey талбаруудыг нэг бүрчлэн зарлаж, хоосон утга авч болохоор тохируулна
-    breed = fields.Field(
-        column_name='breed',
-        attribute='breed',
-        widget=ForeignKeyWidget(Breed, 'name')
-    )
+    # breed = fields.Field(
+    #     column_name='breed',
+    #     attribute='breed',
+    #     widget=ForeignKeyWidget(Breed, 'name')
+    # )
     # color = fields.Field(
     #     column_name='color',
     #     attribute='color',
@@ -62,17 +62,23 @@ class CowResource(resources.ModelResource):
         birk_val = row.get('birk')
         chip_val = row.get('chip')
         chip_val_str = str(chip_val).lower() if chip_val else ""
-            
+
+        breed_name = row.get('breed') # эсвэл row[5]
+        if breed_name:
+            breed_name = str(breed_name).strip().lower().capitalize()
+            breed_obj, created = Breed.objects.get_or_create(name=breed_name)
+            row['breed'] = breed_obj.id 
+
         # 1. Excel-ийн "color" баганаас утгыг авах db-д байхгүй бол нэмэх
         color_name = row.get('color') # эсвэл row[5]
         if color_name:
             color_name = str(color_name).strip().lower().capitalize()
-            # 2. Зүс байхгүй бол шинээр үүсгэх (Таны хүссэн логик)
+            # 2. Зүс байхгүй бол шинээр үүсгэх
             color_obj, created = Color.objects.get_or_create(name=color_name)
             # 3. Excel-ийн текстийг ID-гаар нь сольж Cow модельд өгөхөд бэлдэнэ
             row['color'] = color_obj.id 
 
-        if "чиплээгүй" in chip_val_str:
+        if "чиплээгүй" or "" in chip_val_str :
             chip_val = None
 
         # Өгөгдлийн сангаас мал хайх
@@ -123,7 +129,7 @@ class IDHistoryInline(admin.TabularInline):
 @admin.register(Cow)
 class CowAdmin(ImportExportModelAdmin): # Энгийн admin цонхноос excel import export хийлгэнэ
     resource_class = CowResource
-    list_display = ('birk', 'chip', 'breed', 'state', 'gender', 'last_update')
+    list_display = ('birk', 'chip', 'breed',  'gender', 'state', 'last_update')
     list_filter = ('breed', 'state', 'gender', 'herd')
     search_fields = ('birk', 'chip', 'id_history__old_birk') # Хуучин биркээр хайх
     inlines = [IDHistoryInline]
@@ -188,10 +194,8 @@ class WeightLogResource(resources.ModelResource):
     class Meta:
         model = WeightLog
         fields = ('cow', 'weight','date')
-        # ЭНД АНХААР: import_id_fields-ийг хоосон орхивол Django мөр болгоныг 
-        # шинэ өгөгдөл (new record) гэж үзээд шууд нэмнэ. id нэхэхгүй.
+        # import_id_fields-ийг хоосон орхивол Django мөр болгоныг шинэ өгөгдөл (new record) гэж үзээд шууд нэмнэ. id нэхэхгүй.
         import_id_fields = ()
-        # exclude = ('VID','Time','Gain')
         skip_unchanged = True
         report_skipped = True
 

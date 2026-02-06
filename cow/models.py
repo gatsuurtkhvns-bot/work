@@ -52,9 +52,9 @@ class Users(AbstractUser): # AbstractUser-аас удамшуулна
         return f"{self.username} - {self.get_role_display()}"
 
 class Herd(models.Model):
-    name = models.CharField(max_length=100) # Жишээ нь: "Улаан толгойн бухын сүрэг"
-    location = models.CharField(max_length=200, verbose_name="Бэлчээр бүс")
-    description = models.TextField()
+    name = models.CharField(max_length=100) # Жишээ нь: "Улаан толгойн сүрэг"
+    location = models.CharField(max_length=200, verbose_name="Бэлчээр бүс", blank=True, null=True)
+    description = models.TextField(blank=True, null=True)
     herders = models.ManyToManyField(Users, related_name='herds', verbose_name="Хариуцсан малчид")
     
     class Meta:
@@ -110,14 +110,14 @@ class Cow(models.Model):
         (STATE3, 'үхсэн'),
     ]
 
-    chip = models.CharField(max_length=20, unique=True, null=True, blank=True, verbose_name="Чип")
-    birth_date = models.DateField()
+    chip = models.CharField(max_length=20, null=True, blank=True, verbose_name="Чип")
+    birth_date = models.DateField(null=True, blank=True, verbose_name="Төрсөн огноо")
     birk = models.CharField(max_length=20, null=True, blank=True, verbose_name="Бирк")
     gender= models.CharField(max_length=2, choices = GENDER_CHOICES, default='эм')
     state = models.CharField(max_length=10, choices = STATE_IN_CHOICES, default=STATE1)
     picture =  models.ImageField(upload_to='livestock_images/', null=True, blank=True)
     last_update = models.DateTimeField(auto_now=True, null=True)
-
+    
     # Өөртэй нь холбох хэсэг (Self-referential ForeignKey)
     mother = models.ForeignKey(
         'self', 
@@ -160,6 +160,13 @@ class Cow(models.Model):
     class Meta:
         verbose_name = "Үхэр"
         verbose_name_plural = "Бүртгэл Үхэр"
+        constraints = [
+            models.UniqueConstraint(
+                fields=['chip'], 
+                condition=models.Q(chip__isnull=False), 
+                name='unique_chip_when_not_null'
+            )
+        ]
 
     @property
     def age_display(self):
