@@ -35,35 +35,34 @@ class CowFilter(django_filters.FilterSet):
         ])
     )
 
+    no_birk = django_filters.BooleanFilter(
+        method='filter_no_birk',
+        label="Биркгүй мал",
+        widget=django_filters.widgets.forms.CheckboxInput(attrs={'style': 'width: auto;'})
+    )
+
     class Meta:
         model = Cow
         # Зөвхөн Cow модель дээр чинь бодитоор байгаа талбарууд
         fields = {
             'herd': ['exact'],      # Сүрэг (Dropdown)
             'gender': ['exact'],    # Хүйс (Dropdown)
+            'chip': ['icontains'],
+            'birk': ['icontains'],
         }
+
+    # Биркгүй мал шүүх логик
+    def filter_no_birk(self, queryset, name, value):
+        if value:
+            # birk талбар NULL эсвэл хоосон текст ('') байхыг шүүнэ
+            return queryset.filter(Q(birk__isnull=True) | Q(birk=''))
+        return queryset
+
 
     # Нас тооцох логик
     def filter_by_age(self, queryset, name, value):
-        # if value is not None:
-            # today = date.today()
-            # date_limit = today - relativedelta(months=36)
-            # if value == 0: # Тугал Эм,Эр 0-0.8 сар
-            #     date_limit = today - relativedelta(months=8)
-            #     return queryset.filter(birth_date__lte=date_limit)
-            # elif value == 1: # Бяруу Эм,Эр 0.8-18 сар
-            #     date_limit = today - relativedelta(months=18)
-            #     return queryset.filter(birth_date__lte=date_limit)
-            # elif value == 2: # Шүдлэн Эм,Эр 18-24 сар
-            #     date_limit = today - relativedelta(months=24)
-            #     return queryset.filter(birth_date__lte=date_limit)
-            # elif value == 3: # Үнээ,Бух 36 сараас дээш
-            #     # raise Exception(f"Мэдээлэл шалгах: Value={filtered_qs.query}, Date={date.today()}")
-            #     return queryset.filter(birth_date__lte=date_limit).filter(Q(gender__icontains="эм") | Q(gender="F"))
-            # elif val == 4:
-            #     return queryset.filter(birth_date__lte=date_limit).filter(Q(gender__icontains="эр") | Q(gender="M"))
-
-        if value is None:
+        # value хоосон текст эсвэл None бол шүүлтүүр хийхгүй бүгдийг буцаана
+        if value == '' or value is None:
             return queryset
             
         today = date.today()

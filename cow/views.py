@@ -129,10 +129,19 @@ def changechip_view(request):
 
 def bulk_edit_cows(request):
     # Эхлээд бүх малаа авна. Хэрэв Cow.objects.all() хоосон бол хүснэгт хоосон байна.
-    all_cows = Cow.objects.all().select_related('herd')
+    data = request.GET.copy()
     
-    # Шүүлтүүрийг бүх мал дээрээ ажиллуулна
-    cow_filter = CowFilter(request.GET, queryset=all_cows)
+    show_all = 'all' in data
+    has_filter = any(key in data for key in ['age', 'herd', 'gender', 'no_birk', 'is_pregnant'])
+    if not show_all and not has_filter:
+        data['age'] = '0'  # Анх ороход 1id-тай herd харуулна
+    
+    # 2. Өөрчилсөн data-гаа шүүлтүүр рүү дамжуулна
+    filter_data = {} if show_all else data
+    cow_filter = CowFilter(filter_data, queryset=Cow.objects.select_related('herd', 'breed', 'color').all())
+
+    # Нийт шүүгдсэн датаны тоог авах
+    total_count = cow_filter.qs.count()
     
     # 1. Сүүлийн хээлтүүлгийн огноог Subquery-аар авах (Зөвхөн харах зорилгоор)
     latest_insem_sq = Insemination.objects.filter(
@@ -148,26 +157,24 @@ def bulk_edit_cows(request):
     WeightFormSet = modelformset_factory(WeightLog, fields=('weight', 'note'), extra=0)
 
     if request.method == 'POST':
-        formset = WeightFormSet(request.POST, queryset=queryset)
+        # formset = WeightFormSet(request.POST, queryset=queryset)
+        formset = WeightFormSet(request.POST, queryset=cow_filter.qs)
         if formset.is_valid():
             formset.save()
             return redirect('success_url_name') # Амжилттай болсны дараа очих хуудас
     else:
-        formset = WeightFormSet(queryset=queryset)
-
-    formset = WeightFormSet(queryset=cow_filter.qs) # Энд filter.qs байх ёстой 
+        formset = WeightFormSet(queryset=cow_filter.qs) # Энд filter.qs байх ёстой 
     
     # 4. Formset-ийг зөвхөн шүүгдсэн (cow_filter.qs) малуудаар үүсгэнэ
-    CowFormSet = modelformset_factory(Cow, fields=('gender',), extra=0) 
+    CowFormSet = modelformset_factory(Cow, fields=('gender', 'herd',), extra=0) 
     # (Жич: 'gender' биш модель дээр чинь байгаа өөр засах талбар байж болно)
     
     formset = CowFormSet(queryset=cow_filter.qs)
-
-    # print("-----------",formset,"-----------")
     
     return render(request, 'bulk_edit_cows.html', {
         'filter': cow_filter,
-        'formset': formset
+        'formset': formset,
+        'total_count': total_count,
     })
 
 def farm_report(request):

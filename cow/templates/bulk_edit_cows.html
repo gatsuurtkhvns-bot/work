@@ -1,5 +1,9 @@
+{% load widget_tweaks %}
+{% block content %}
+{% render_field form.chip class="border" WIDGET_ERROR_CLASS="border-red-500 shadow-lg" %}
 <html>
-    <body>
+    <tbody class="bg-white divide-y divide-gray-200">
+        <script src="https://cdn.tailwindcss.com"></script>
         <div style="display: flex; gap: 20px;">
             <div style="width: 250px; border: 1px solid #ccc; padding: 15px;">
                 <h3>Шүүлтүүр</h3>
@@ -23,7 +27,14 @@
                         8	Шүдлэн	Эм,Эр	18-24 сар
                         9	Бяруу	Эм,Эр	0.8-18 сар эхээс ялгагдсан 
                         10	Нялх тугал	Эм,Эр	0-0.8 сар -->
-
+                    <div style="margin-bottom: 10px;">
+                        <label>Чипээр шүүх :</label><br>
+                        {{ filter.form.chip__icontains }}
+                    </div>
+                    <div style="margin-bottom: 10px;">
+                        <label>Биркээр шүүх :</label><br>
+                        {{ filter.form.birk__icontains }}
+                    </div>
                     <div style="margin-bottom: 10px;">
                         <label>Насаар нь шүүх (сараар):</label><br>
                         {{ filter.form.age }}
@@ -34,41 +45,60 @@
                         {{ filter.form.is_pregnant }}
                     </div>
 
+                     <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+                        <label style="margin-bottom: 0;">Биркгүй мал хайх:</label>
+                        {{ filter.form.no_birk }}
+                    </div>
+
                     <button type="submit" style="padding: 5px 15px; background: #007bff; color: white; border: none; cursor: pointer; width: 100%;">
                         Хайх
                     </button>
                     <div style="margin-top: 10px; text-align: center;">
-                        <a href="?">Бүгдийг харах</a>
+                        <a href="?all=true" style="color: #007bff; text-decoration: none; font-weight: bold;">
+                            🔄 Шүүлтүүрийг цэвэрлэж, бүгдийг харах
+                        </a>
                     </div>
                 </form>
             </div>
-
+            
             <div style="flex: 1;">
                 <form method="post">
                     {% csrf_token %}
                     {{ formset.management_form }}
-                    <table border="1">
+                    <div style="margin-bottom: 10px; font-weight: bold; color: #007bff; text-decoration: none;">
+                        Нийт олдсон: {{ total_count }} толгой мал
+                    </div>
+
+                    <table class="table-auto md:table-fixed p-2 border rounded">
                         <thead>
                             <tr>
+                                <th>Сонгох</th>
                                 <th>Чип</th>
                                 <th>Бирк</th>
                                 <th>Сүрэг</th>
+                                <th>Зүс</th>
                                 <th>Хүйс </th>
                                 <th>Нас (сар) </th>
                                 <th>Сүүлийн жин</th>
-                                <th>Засах талбар</th>
+                                <!-- <th>Засах талбар</th> -->
                             </tr>
                         </thead>
                         <tbody>
                             {% for form in formset %}
-                            <tr>
+                            <tr class="cow-row">
+                                <td><input type="checkbox" name="selected" class="cow-checkbox"></td>
                                 <td>{{ form.instance.chip }} {{ form.id }}</td>
                                 <td>{{ form.instance.birk }}</td>
-                                <td>{{ form.instance.herd.name }}</td> 
-                                <td>{{ form.gender }}</td>
+                                <td>
+                                    {% render_field form.herd class="p-1 border rounded" %}
+                                </td>
+                                <td>
+                                    {% render_field form.color class="p-1 border rounded" %}
+                                </td>
+                                <td>{% render_field form.gender class="p-1 border rounded" %}</td>
                                 <td>{{ form.instance.age_in_months }}</td>
                                 <td>{{ form.instance.latest_weight }}</td>
-                                <td>{{ form.note }}</td> </tr>
+                                <!-- <td>{{ form.note }}</td> </tr> -->
                             {% empty %}
                             <tr>
                                 <td colspan="3" style="text-align: center; padding: 20px;">
@@ -85,3 +115,35 @@
         </div>
     </body>
 </html>
+<script>
+    // Энд change эвентээ бичнэ
+    document.addEventListener('change', function(e) {
+        // Өмнө өгсөн логик энд байрлана...
+        if (e.target.tagName === 'SELECT' && (e.target.id.includes('-herd') || e.target.id.includes('-color'))) {
+            
+            const currentRow = e.target.closest('.cow-row');
+            const currentCheckbox = currentRow.querySelector('.cow-checkbox');
+
+            if (currentCheckbox && currentCheckbox.checked) {
+                const newValue = e.target.value;
+                const fieldId = e.target.id;
+                
+                // herd эсвэл color гэдгийг ялгаж авах
+                const suffix = fieldId.includes('-herd') ? '-herd' : '-color';
+                
+                const allRows = document.querySelectorAll('.cow-row');
+                allRows.forEach(row => {
+                    const cb = row.querySelector('.cow-checkbox');
+                    if (cb && cb.checked) {
+                        const targetSelect = row.querySelector(`select[id$="${suffix}"]`);
+                        if (targetSelect) {
+                            targetSelect.value = newValue;
+                        }
+                    }
+                });
+            }
+        }
+    });
+</script>
+
+{% endblock %}

@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     'playground', #uur folder дуудах бол шалгах
     'debug_toolbar', #browser deer debug toobar +tei holbootoi
     'cow',
+    'widget_tweaks',
 ]
 
 MIDDLEWARE = [
