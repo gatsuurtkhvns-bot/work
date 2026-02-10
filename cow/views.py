@@ -2,13 +2,14 @@ import openpyxl
 import pandas as pd
 from django.db import transaction
 from django.contrib import messages
-from .models import Cow, Breed, Color, Herd, LivestockExit, Insemination,WeightLog
+from .models import Cow, Breed, Color, Herd, LivestockExit, Insemination, WeightLog, HerdMovement
 from django.shortcuts import redirect, render
 from django.http import HttpResponse
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Count, OuterRef, Subquery
 from .filters import CowFilter
 from django.forms import modelformset_factory
+from datetime import datetime
 
 # Зөвхөн Админ, Тоо бүртгэгч, Мал зүйч нарт эрх өгөх функц
 def can_import_excel(user):
@@ -154,16 +155,41 @@ def bulk_edit_cows(request):
     )
 
     # 3. Formset үүсгэх (Одоо WeightLog учраас weight, note хоёулаа олдоно)
-    WeightFormSet = modelformset_factory(WeightLog, fields=('weight', 'note'), extra=0)
+    # WeightFormSet = modelformset_factory(WeightLog, fields=('weight', 'note'), extra=0)
+    CowFormSet = modelformset_factory(Cow, fields=('herd', 'gender', 'color'), extra=0)
 
     if request.method == 'POST':
-        # formset = WeightFormSet(request.POST, queryset=queryset)
-        formset = WeightFormSet(request.POST, queryset=cow_filter.qs)
+        formset = CowFormSet(request.POST, queryset=cow_filter.qs)
         if formset.is_valid():
-            formset.save()
-            return redirect('success_url_name') # Амжилттай болсны дараа очих хуудас
+            # Хадгалахаас өмнө өөрчлөлтийг шалгахын тулд commit=False ашиглана
+            instances = formset.save(commit=False)
+            
+            for instance in instances:
+                # Баазад байгаа хуучин өгөгдлийг авах
+                old_instance = Cow.objects.get(pk=instance.pk)
+                
+                # Хэрэв сүрэг нь өөрчлөгдсөн байвал түүх хадгална
+                if old_instance.herd != instance.herd:
+                    HerdMovement.objects.create(
+                        cow=instance,
+                        from_herd=old_instance.herd,
+                        to_herd=instance.herd
+                    )
+                
+                instance.save() # Үндсэн мэдээллийг хадгалах
+            
+            # Хэрэв устгах тохиолдол байвал (deletions)
+            formset.save_m2m() 
+            
+            return redirect(request.get_full_path())
     else:
-        formset = WeightFormSet(queryset=cow_filter.qs) # Энд filter.qs байх ёстой 
+        formset = CowFormSet(queryset=cow_filter.qs)
+
+    return render(request, 'bulk_edit_cows.html', {
+        'filter': cow_filter,
+        'formset': formset,
+        'total_count': total_count,
+    })
     
     # 4. Formset-ийг зөвхөн шүүгдсэн (cow_filter.qs) малуудаар үүсгэнэ
     CowFormSet = modelformset_factory(Cow, fields=('gender', 'herd',), extra=0) 
@@ -236,3 +262,39 @@ def livestock_report(request):
         'recent_exits': recent_exits,
     }
     return render(request, 'report.html', context)
+
+def export_movements_excel(request):
+    cow_ids = request.GET.getlist('cow_ids')
+    start_date = request.GET.get('start_date')
+    end_date = request.GET.get('end_date')
+
+    movements = HerdMovement.objects.filter(cow_id__in=cow_ids)
+    
+    # ЭНД ЗАСАХ: created_at -> date_changed
+    if start_date:
+        movements = movements.filter(date_changed__date__gte=start_date)
+    if end_date:
+        movements = movements.filter(date_changed__date__lte=end_date)
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Шилжилт хөдөлгөөн"
+
+    columns = ['Бирк', 'Чип', 'Хуучин сүрэг', 'Шинэ сүрэг', 'Огноо']
+    ws.append(columns)
+
+    for m in movements:
+        # ЭНД БАС ЗАСАХ: created_at -> date_changed
+        move_date = m.date_changed.strftime("%Y-%m-%d %H:%M") if m.date_changed else ""
+        ws.append([
+            m.cow.birk,
+            m.cow.chip,
+            str(m.from_herd),
+            str(m.to_herd),
+            move_date
+        ])
+
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename=movements_{datetime.now().strftime("%Y%m%d")}.xlsx'
+    wb.save(response)
+    return response

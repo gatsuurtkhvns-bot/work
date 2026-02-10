@@ -325,7 +325,16 @@ class WeightLog(models.Model):
 
     def __str__(self):
         return f"{self.cattle.chip}: {self.weight}kg ({self.date_measured})" 
-    
+        
+class HerdMovement(models.Model):
+    cow = models.ForeignKey(Cow, on_delete=models.CASCADE, verbose_name="Мал")
+    from_herd = models.ForeignKey(Herd, on_delete=models.SET_NULL, null=True, related_name="from_herd")
+    to_herd = models.ForeignKey(Herd, on_delete=models.SET_NULL, null=True, related_name="to_herd")
+    date_changed = models.DateTimeField(auto_now_add=True, verbose_name="Шилжсэн огноо")
+
+    def __str__(self):
+        return f"{self.cow.birk} : {self.from_herd} -> {self.to_herd}"
+
 class LivestockExit(models.Model):
     EXIT_TYPES = [
         ('DEATH', 'HХорогдол (Үхсэн)'),

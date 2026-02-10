@@ -41,14 +41,30 @@ class CowFilter(django_filters.FilterSet):
         widget=django_filters.widgets.forms.CheckboxInput(attrs={'style': 'width: auto;'})
     )
 
+    # 'chip' гэж нэрлэж өгснөөр HTML дээр {{ filter.form.chip }} гэж дуудаж болно
+    chip = django_filters.CharFilter(
+        field_name='chip', 
+        lookup_expr='icontains', 
+        label="Чипний дугаар",
+        widget=django_filters.widgets.forms.TextInput(attrs={'placeholder': 'Чип хайх...'})
+    )
+    
+    # Биркийг бас ингэж нэмбэл зөв харагдана
+    birk = django_filters.CharFilter(
+        field_name='birk', 
+        lookup_expr='icontains', 
+        label="Биркний дугаар",
+        widget=django_filters.widgets.forms.TextInput(attrs={'placeholder': 'Бирк хайх...'})
+    )
+
     class Meta:
         model = Cow
         # Зөвхөн Cow модель дээр чинь бодитоор байгаа талбарууд
         fields = {
             'herd': ['exact'],      # Сүрэг (Dropdown)
             'gender': ['exact'],    # Хүйс (Dropdown)
-            'chip': ['icontains'],
-            'birk': ['icontains'],
+            # 'chip': ['icontains'],
+            # 'birk': ['icontains'],
         }
 
     # Биркгүй мал шүүх логик
