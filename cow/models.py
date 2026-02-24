@@ -1,5 +1,6 @@
 from django.db import models
 from django.utils import timezone
+from datetime import timedelta
 from dateutil.relativedelta import relativedelta
 from decimal import Decimal
 from django.core.exceptions import ValidationError
@@ -67,7 +68,7 @@ class Herd(models.Model):
 class SireGroup(models.Model):
     name = models.CharField(max_length=100, verbose_name="Бухын сүргийн нэр")
     # Нэг сүрэгт олон бух байж болно, нэг бух олон сүрэгт орж болно
-    bulls = models.ManyToManyField('Cow', limit_choices_to={'gender': 'M'}, related_name='sire_groups')
+    bulls = models.ManyToManyField('Cow', limit_choices_to={'gender': 'Эр'}, related_name='sire_groups')
     description = models.TextField(blank=True)
     class Meta:
         verbose_name = "Бух сүрэг"
@@ -98,22 +99,24 @@ class Color(models.Model):
     
 class Cow(models.Model):
     GENDER_CHOICES = [
-        ('эр', 'эр'),
-        ('эм', 'эм'),
+        ('Эр', 'эр'),
+        ('Эм', 'эм'),
     ]
     STATE1 = 'хэвийн'
     STATE2 = 'хэвийн биш'
     STATE3 = 'үхсэн'
+    STATE4 = 'төхөөрсөн'
     STATE_IN_CHOICES=[
         (STATE1, 'хэвийн'),
         (STATE2, 'хэвийн биш'),
         (STATE3, 'үхсэн'),
+        (STATE4, 'төхөөрсөн'),
     ]
 
     chip = models.CharField(max_length=20, null=True, blank=True, verbose_name="Чип")
     birth_date = models.DateField(null=True, blank=True, verbose_name="Төрсөн огноо")
     birk = models.CharField(max_length=20, null=True, blank=True, verbose_name="Бирк")
-    gender= models.CharField(max_length=2, choices = GENDER_CHOICES, default='эм')
+    gender= models.CharField(max_length=2, choices = GENDER_CHOICES, default='Эм')
     state = models.CharField(max_length=10, choices = STATE_IN_CHOICES, default=STATE1)
     picture =  models.ImageField(upload_to='livestock_images/', null=True, blank=True)
     last_update = models.DateTimeField(auto_now=True, null=True)
@@ -194,6 +197,22 @@ class Cow(models.Model):
         last_record = self.weights.first()
         return f"{last_record.weight} кг" if last_record else "Хэмжилтгүй"
 
+    @property
+    def is_pregnant(self):
+        # Хамгийн сүүлийн ЭЕРЭГ гарсан хээлтүүлгийг авна
+        last_pos = self.inseminations.filter(result='Эерэг').order_by('-date').first()
+        if last_pos:
+            # Хэрэв хээлтүүлснээс хойш 285 хоног (9.5 сар) өнгөрөөгүй бол хээлтэй гэж үзнэ
+            pregnancy_duration = timedelta(days=285)
+            if timezone.now().date() <= last_pos.date + pregnancy_duration:
+                return True
+        return False
+
+    @property
+    def is_mother(self):
+        # Энэ үхэр өөр ямар нэг үхрийн эх (mother) болсон эсэхийг шалгах
+        return Cow.objects.filter(mother=self).exists()
+        
     # Хадгалах үеийн логик (Override Save Method)
     def save(self, *args, **kwargs):
         # Зөвхөн шинээр тугал (бичлэг) үүсэж байгаа үед ажиллана
@@ -258,16 +277,20 @@ class IDHistory(models.Model):
 
 class Insemination(models.Model):
     TYPE_CHOICES = [('natural', 'Байгалийн'), ('ai', 'Зохиомол')]
-    cow = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='inseminations', limit_choices_to={'gender': 'F'})
+    cow = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='inseminations', limit_choices_to={'gender': 'эм'})
     insemination_type = models.CharField(max_length=10, choices=TYPE_CHOICES)
     date = models.DateField(verbose_name="Хээлтүүлсэн огноо")
     
     # Байгалийн хээлтүүлэгт ашиглах сүрэг
     sire_group = models.ForeignKey('SireGroup', on_delete=models.SET_NULL, null=True, blank=True)
     
-    semen_code = models.CharField(max_length=100, blank=True, null=True, verbose_name="Үрийн код/бухын нэр")
+    semen_code = models.CharField(max_length=100, blank=True, null=True, verbose_name="Үрийн код/бухын чип")
     source_company = models.CharField(max_length=100, blank=True, null=True)
-    
+    result = models.CharField(
+        max_length=20, 
+        choices=[('Хүлээгдэж буй', 'Хүлээгдэж буй'), ('Эерэг', 'Эерэг'), ('Сөрөг', 'Сөрөг')],
+        default='Хүлээгдэж буй'
+    )
     class Meta:
         verbose_name = "Хээлтүүлэг"
         verbose_name_plural = "Хээлтүүлэг бүртгэл"
@@ -280,7 +303,6 @@ class Insemination(models.Model):
             raise ValidationError("Байгалийн хээлтүүлэгт сүрэг заавал сонгоно.")
 
     def __str__(self):
-        # Энд tag_number биш chip ашигласан тул засав
         return f"{self.cow.chip} - {self.get_insemination_type_display()}"
 
 class HealthRecord(models.Model):
@@ -337,7 +359,7 @@ class HerdMovement(models.Model):
 
 class LivestockExit(models.Model):
     EXIT_TYPES = [
-        ('DEATH', 'HХорогдол (Үхсэн)'),
+        ('DEATH', 'Хорогдол (Үхсэн)'),
         ('SLAUGHTER', 'Нядалгаа (Махны үйлдвэр)'),
         ('SALE', 'Борлуулалт'),
         ('LOST', 'Гээгдсэн/Алга болсон'),

@@ -22,58 +22,79 @@
 {% block content %}
 {% render_field form.chip WIDGET_ERROR_CLASS="border-red-500 shadow-lg" %}
     <div style="display: flex; gap: 10px;">
-        <div class="bg-slate-100 p-3 rounded-lg border">
-            <h3 class="font-bold text-center text-blue-600/75">Шүүлтүүр</h3>
+        <div class="bg-slate-100 p-1 rounded-lg border" style = "width: 320px;">
             <form method="get">
-                <div style="margin-bottom: 10px;">
-                    <label>Сүрэг сонгох:</label><br>
-                    {{ filter.form.herd }}
+                <h3 style="text-align: center; color: #475569; margin-bottom: 10px;">Шүүлтүүр</h3>
+                <div class="border-b border-gray-200 mb-4">
+                    <p style="font-weight: bold; font-size: 13px; color: #64748b; margin-bottom: 10px; text-transform: uppercase;">📦 Ерөнхий бүртгэл</p>
+                    <div style="margin-bottom: 10px;">
+                        <label>Сүрэг сонгох:</label><br>
+                        {{ filter.form.herd }}
+                    </div>
+                    <div style="margin-bottom: 10px;">
+                        <label>Хүйс сонгох: </label>{{ filter.form.gender }}
+                    </div>
+                        <!-- 1	Бух	Эр	
+                        2	Үнээ	Эм	36 сараас дээш
+                        3	Тугалтай үнээ	Эм	Тугалсаны дараахь үнээ
+                        4	Тугалах үнээ	Эм	Хээлтэй үнээ
+                        5	Сувай үнээ	Эм	Хээлтүүлэгт оруулах үнээ
+                        6	Саалийн үнээ	Эм 	Сүүний чиглэл үнээ
+                        7	Гунж	Эм	24-36 сар
+                        8	Шүдлэн	Эм,Эр	18-24 сар
+                        9	Бяруу	Эм,Эр	0.8-18 сар эхээс ялгагдсан 
+                        10	Нялх тугал	Эм,Эр	0-0.8 сар -->
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <div style="flex: 1;"> 
+                            {{ filter.form.chip }}
+                        </div>
+                        <div style="flex: 1;">
+                            {{ filter.form.birk }}
+                        </div>
+                    </div>
+                    <div style="margin-top: 10px; margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+                        <label>Биркгүй мал хайх:</label>
+                        {{ filter.form.no_birk }}
+                    </div>
+                </div>    
+                <div class="border-b border-gray-200 mb-4">
+                    <p style="font-weight: bold; font-size: 13px; color: #64748b; margin-bottom: 10px; text-transform: uppercase;">🧬 Биологийн үзүүлэлт</p>
+                    <div style="margin-bottom: 10px;">
+                        <label>Насаар нь шүүх (сараар):</label><br>
+                        {{ filter.form.age }}
+                    </div>
+                    <div style="margin-bottom: 10px;">
+                        <label>Хээлтэй эсэх:</label>
+                        {{ filter.form.is_pregnant }}
+                    </div>
+                    <div style="margin-bottom: 15px;">
+                        <label>Махлах боломжтой (350кг+): </label>
+                        {{ filter.form.can_slaughter }}
+                    </div>
                 </div>
-                <div style="margin-bottom: 10px;">
-                    <label>Хүйс сонгох:</label><br>
-                    {{ filter.form.gender }}
-                </div>
-                <!-- 1	Бух	Эр	
-                    2	Үнээ	Эм	36 сараас дээш
-                    3	Тугалтай үнээ	Эм	Тугалсаны дараахь үнээ
-                    4	Тугалах үнээ	Эм	Хээлтэй үнээ
-                    5	Сувай үнээ	Эм	Хээлтүүлэгт оруулах үнээ
-                    6	Саалийн үнээ	Эм 	Сүүний чиглэл үнээ
-                    7	Гунж	Эм	24-36 сар
-                    8	Шүдлэн	Эм,Эр	18-24 сар
-                    9	Бяруу	Эм,Эр	0.8-18 сар эхээс ялгагдсан 
-                    10	Нялх тугал	Эм,Эр	0-0.8 сар -->
-                <div style="margin-bottom: 10px;">
-                    {{ filter.form.chip }}
-                </div>
-                <div style="margin-bottom: 10px;">
-                    {{ filter.form.birk }}
-                </div>
-                <div style="margin-bottom: 10px;">
-                    <label>Насаар нь шүүх (сараар):</label><br>
-                    {{ filter.form.age }}
-                </div>
+                <div class="border-b border-gray-200 mb-4">
+                    <p style="font-weight: bold; font-size: 13px; color: #64748b; margin-bottom: 10px; text-transform: uppercase;">🐄 Үржил шим</p>
+                    <div style="margin-bottom: 15px; align-items: center; gap: 10px;">
+                        <label>Сувай (сүүлийн 2жил тугаллаагүй):</label><br>
+                        {{ filter.form.barren_cows }}
+                    </div>
 
-                <div style="margin-bottom: 10px;">
-                    <label>Хээлтэй эсэх:</label>
-                    {{ filter.form.is_pregnant }}
+                    <div style="margin-bottom: 15px; align-items: center; gap: 10px;">
+                        <label>Эхтэйгээ нэг сүрэгт байгаа :</label><br>
+                        {{ filter.form.with_mother_in_herd }}
+                    </div>
                 </div>
-
-                    <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
-                    <label style="margin-bottom: 5;">Биркгүй мал хайх:</label>
-                    {{ filter.form.no_birk }}
-                </div>
-
                 <button type="submit" style="padding: 5px 15px; background: #007bff; color: white; border: none; cursor: pointer; width: 100%;">
                     Хайх
                 </button>
                 <div style="margin-top: 10px; text-align: center;">
                     <a href="?all=true" style="color: #007bff; text-decoration: none; font-weight: bold;">
-                        🔄 Шүүлтүүрийг цэвэрлэж, бүгдийг харах
+                        🔄 Шүүлтүүр цэвэрлэж, бүгдийг харах
                     </a>
                 </div>
             </form>
         </div>
+
         <div>
             <form method="post">
                 {% csrf_token %}
@@ -95,7 +116,6 @@
                             <th class="font-normal p-1 border rounded">Хүйс </th>
                             <th class="font-normal p-1 border rounded">Нас (сар) </th>
                             <th class="font-normal p-1 border rounded">Сүүлийн жин</th>
-                            <!-- <th>Засах талбар</th> -->
                         </tr>
                     </thead>
                     <tbody class="text-center border border-red-100">
@@ -106,10 +126,16 @@
                             <td class="p-1 border rounded">{{ form.instance.birk }}</td>
                             <td class="p-1 border rounded">{% render_field form.herd %}</td>
                             <td class="p-1 border rounded">{% render_field form.color %}</td>
-                            <td class="p-1 border rounded">{% render_field form.gender %}</td>
+                            <td class="p-1 border rounded text-center">
+                                {% if form.instance.is_pregnant or form.instance.is_mother %}
+                                    <span class="text-blue-600">эм</span>
+                                    <input type="hidden" name="{{ form.gender.html_name }}" value="Эм">
+                                {% else %}
+                                    {% render_field form.gender class="w-full text-sm" %}
+                                {% endif %}
+                            </td>
                             <td class="p-1 border rounded">{{ form.instance.age_in_months }}</td>
                             <td class="p-1 border rounded">{{ form.instance.latest_weight }}</td>
-                            <!-- <td>{{ form.note }}</td> </tr> -->
                         {% empty %}
                         <tr>
                             <td colspan="3" style="text-align: center; padding: 20px;">
@@ -124,8 +150,9 @@
             </form>
         </div>
 
-        <div class="items-start bg-zinc-100 p-4 rounded-lg border">
-            <div>
+        <div class="flex justify-end">
+            <div class="items-start bg-slate-100 p-4 rounded-lg border w-80">
+                <div>
                 <label class="block text-xs font-medium">Эхлэх огноо:</label>
                 <input type="date" id="start_date" class="border rounded p-1 text-sm">
             </div>
@@ -137,7 +164,9 @@
             <button type="button" onclick="exportExcel()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md text-sm">
                 Excel татах (Малын хөдөлгөөн)
             </button>
+            </div>
         </div>
+
     </div>
 
     <script>

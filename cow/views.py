@@ -6,7 +6,7 @@ from .models import Cow, Breed, Color, Herd, LivestockExit, Insemination, Weight
 from django.shortcuts import redirect, render
 from django.http import HttpResponse
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Count, OuterRef, Subquery
+from django.db.models import Count, OuterRef, Subquery, Exists
 from .filters import CowFilter
 from django.forms import modelformset_factory
 from datetime import datetime
@@ -130,18 +130,33 @@ def changechip_view(request):
 
 def bulk_edit_cows(request):
     # Эхлээд бүх малаа авна. Хэрэв Cow.objects.all() хоосон бол хүснэгт хоосон байна.
-    data = request.GET.copy()
+    # data = request.GET.copy()
     
-    show_all = 'all' in data
-    has_filter = any(key in data for key in ['age', 'herd', 'gender', 'no_birk', 'is_pregnant'])
-    if not show_all and not has_filter:
-        data['age'] = '0'  # Анх ороход 1id-тай herd харуулна
-    
-    # 2. Өөрчилсөн data-гаа шүүлтүүр рүү дамжуулна
-    filter_data = {} if show_all else data
-    cow_filter = CowFilter(filter_data, queryset=Cow.objects.select_related('herd', 'breed', 'color').all())
+    # 1. Суурь queryset: Зөвхөн хэвийн үхрүүд
+    base_queryset = Cow.objects.filter(state='хэвийн').select_related('herd', 'breed', 'color')
 
-    # Нийт шүүгдсэн датаны тоог авах
+    # 2. Шүүлтүүрийн датаг бэлдэх
+    # 'all' байвал шүүлтүүргүй, үгүй бол URL-аас ирсэн параметрээр шүүнэ
+    show_all = 'all' in request.GET
+    filter_params = request.GET if not show_all else {}
+
+    # 3. Анх ороход удаан уншуулахгүй байх логик
+    # Хэрэв ямар нэг шүүлтүүр сонгоогүй бол 0 настайг харуулна
+    # has_filter = any(request.GET.get(key) for key in ['age', 'herd', 'gender', 'no_birk', 'is_pregnant', 'can_slaughter'])
+    # request.GET дотор эдгээр түлхүүрүүд байгаа бол (хоосон байсан ч хамаагүй) 
+    # хэрэглэгч 'Хайх' товчийг дарсан гэсэн үг.
+    search_keys = ['age', 'herd', 'gender', 'no_birk', 'is_pregnant', 'can_slaughter']
+    has_filter = any(key in request.GET for key in search_keys)
+    
+    # query_params-ийг хуулж аваад өөрчилнө (Immutable QueryDict учраас)
+    final_params = filter_params.copy()
+    if not show_all and not has_filter:
+        final_params['age'] = '0' # Анх ороход 0 настай үхэрүүд харуулна, удаан уншаад байгаа учраас
+
+    # 4. Шүүлтүүрээ ажиллуулах
+    cow_filter = CowFilter(final_params, queryset=base_queryset)
+
+    # 5. Нийт шүүгдсэн датаны тоог авах
     total_count = cow_filter.qs.count()
     
     # 1. Сүүлийн хээлтүүлгийн огноог Subquery-аар авах (Зөвхөн харах зорилгоор)
@@ -191,17 +206,17 @@ def bulk_edit_cows(request):
         'total_count': total_count,
     })
     
-    # 4. Formset-ийг зөвхөн шүүгдсэн (cow_filter.qs) малуудаар үүсгэнэ
-    CowFormSet = modelformset_factory(Cow, fields=('gender', 'herd',), extra=0) 
-    # (Жич: 'gender' биш модель дээр чинь байгаа өөр засах талбар байж болно)
+    # # 4. Formset-ийг зөвхөн шүүгдсэн (cow_filter.qs) малуудаар үүсгэнэ
+    # CowFormSet = modelformset_factory(Cow, fields=('gender', 'herd',), extra=0) 
+    # # (Жич: 'gender' биш модель дээр чинь байгаа өөр засах талбар байж болно)
     
-    formset = CowFormSet(queryset=cow_filter.qs)
+    # formset = CowFormSet(queryset=cow_filter.qs)
     
-    return render(request, 'bulk_edit_cows.html', {
-        'filter': cow_filter,
-        'formset': formset,
-        'total_count': total_count,
-    })
+    # return render(request, 'bulk_edit_cows.html', {
+    #     'filter': cow_filter,
+    #     'formset': formset,
+    #     'total_count': total_count,
+    # })
 
 def farm_report(request):
     all_cattle = Cow.objects.all()
@@ -226,7 +241,6 @@ def farm_report(request):
 def save_new_calf(request, chip):
     # 1. Тухайн үнээний хамгийн сүүлийн хээлтүүлгийг олох
     last_insemination = Insemination.objects.filter(cow_id=chip).latest('date')
-     # 1. Тухайн бухыг олж авах
     the_bull = Cow.objects.get(id=chip)
     
     # 2. Энэ бухын харьяалагддаг хамгийн сүүлийн сүргийг олох

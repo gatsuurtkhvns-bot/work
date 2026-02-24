@@ -163,6 +163,7 @@ class CowAdmin(ImportExportModelAdmin): # Энгийн admin цонхноос ex
 
 @admin.register(Insemination)
 class InseminationAdmin(admin.ModelAdmin):
+    autocomplete_fields = ['cow']
     list_display = ('cow', 'insemination_type', 'date', 'semen_code', 'sire_group')
     list_filter = ('insemination_type', 'date')
     search_fields = ('cow__chip', 'semen_code')
