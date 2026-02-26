@@ -389,6 +389,15 @@ class LivestockExit(models.Model):
         self.cow.save()
         super().save(*args, **kwargs)    
 
+# Шинэ Тугаллалтын хүснэгт
+class CalvingRecord(models.Model):
+    # Аль үржүүлгийн үр дүн бэ гэдгийг холбоно
+    breeding_event = models.OneToOneField(Insemination, on_delete=models.SET_NULL, null=True, related_name='calving')
+    mother = models.ForeignKey(Cow, on_delete=models.CASCADE, related_name='calvings')
+    calving_date = models.DateField()
+    status = models.CharField(choices=[('success', 'Амжилттай'), ('miscarriage', 'Хээл хаясан')])
+
+
 
 
 

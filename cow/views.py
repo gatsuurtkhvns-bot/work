@@ -1,5 +1,6 @@
 import openpyxl
 import pandas as pd
+import json
 from django.db import transaction
 from django.contrib import messages
 from .models import Cow, Breed, Color, Herd, LivestockExit, Insemination, WeightLog, HerdMovement
@@ -9,7 +10,9 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Count, OuterRef, Subquery, Exists
 from .filters import CowFilter
 from django.forms import modelformset_factory
-from datetime import datetime
+from datetime import datetime, date
+from django.utils.dateparse import parse_date
+from dateutil.relativedelta import relativedelta
 
 # Зөвхөн Админ, Тоо бүртгэгч, Мал зүйч нарт эрх өгөх функц
 def can_import_excel(user):
@@ -147,7 +150,7 @@ def bulk_edit_cows(request):
     # хэрэглэгч 'Хайх' товчийг дарсан гэсэн үг.
     search_keys = ['age', 'herd', 'gender', 'no_birk', 'is_pregnant', 'can_slaughter']
     has_filter = any(key in request.GET for key in search_keys)
-    
+
     # query_params-ийг хуулж аваад өөрчилнө (Immutable QueryDict учраас)
     final_params = filter_params.copy()
     if not show_all and not has_filter:
@@ -312,3 +315,37 @@ def export_movements_excel(request):
     response['Content-Disposition'] = f'attachment; filename=movements_{datetime.now().strftime("%Y%m%d")}.xlsx'
     wb.save(response)
     return response
+
+def mortality_dashboard(request):
+    # Шүүлтүүр авах
+    start_date = request.GET.get('start_date')
+    end_date = request.GET.get('end_date')
+    
+    today = date.today()
+    # Үндсэн шүүлтүүр (Зөвхөн үхсэн тугалнууд)
+    dead_calves = Cow.objects.filter(birth_date__gte=today - relativedelta(months=8), state='үхсэн')
+
+    if start_date and end_date:
+        dead_calves = dead_calves.filter(exit_record__exit_date__range=[start_date, end_date])
+
+    # 1. Шалтгаан (Label: Шалтгаан, Data: Тоо)
+    reason_stats = list(dead_calves.values('exit_record__reason').annotate(count=Count('id')))
+    reason_labels = [i['exit_record__reason'] if i['exit_record__reason'] else "Тодорхойгүй" for i in reason_stats]
+    reason_data = [i['count'] for i in reason_stats]
+
+    # 2. Малчнаар (Label: Сүргийн нэр, Data: Тоо)
+    herd_stats = list(dead_calves.values('herd__name').annotate(count=Count('id')))
+    herd_labels = [i['herd__name'] for i in herd_stats]
+    herd_data = [i['count'] for i in herd_stats]
+
+    # 3. Үүлдэрээр
+    breed_stats = list(dead_calves.values('breed').annotate(count=Count('id')))
+    breed_labels = [i['breed'] for i in breed_stats]
+    breed_data = [i['count'] for i in breed_stats]
+
+    context = {
+        'reason_labels': reason_labels, 'reason_data': reason_data,
+        'herd_labels': herd_labels, 'herd_data': herd_data,
+        'breed_labels': breed_labels, 'breed_data': breed_data,
+    }
+    return render(request, 'analytics/calf_mortality.html', context)
