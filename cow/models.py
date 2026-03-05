@@ -6,6 +6,8 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.contrib.auth.models import AbstractUser
 import uuid
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 
 class Users(AbstractUser): # AbstractUser-аас удамшуулна
     groups = models.ManyToManyField(
@@ -397,7 +399,27 @@ class CalvingRecord(models.Model):
     calving_date = models.DateField()
     status = models.CharField(choices=[('success', 'Амжилттай'), ('miscarriage', 'Хээл хаясан')])
 
-
+@receiver(post_save, sender=HealthRecord)
+def update_cow_state(sender, instance, **kwargs):
+    cow = instance.cattle
+    
+    # 1. Хэрэв өвчний тэмдэглэл Эдгэрсэн (recovered) болсон бол
+    if instance.status == 'recovered':
+        # Өөр идэвхтэй өвчлөл байгаа эсэхийг шалгана
+        active_illness = HealthRecord.objects.filter(
+            cattle=cow, 
+            status__in=['sick', 'treating', 'quarantine']
+        ).exists()
+        
+        if not active_illness:
+            cow.state = 'хэвийн'
+            cow.save()
+            
+    # 2. Хэрэв шинээр өвчтэй эсвэл эмчилгээтэй гэж бүртгэгдсэн бол
+    elif instance.status in ['sick', 'treating', 'quarantine']:
+        if cow.state != 'хэвийн биш':
+            cow.state = 'хэвийн биш'
+            cow.save()
 
 
 

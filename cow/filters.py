@@ -83,6 +83,7 @@ class CowFilter(django_filters.FilterSet):
         # Зөвхөн Cow модель дээр чинь бодитоор байгаа талбарууд
         fields = {
             'herd': ['exact'],      # Сүрэг (Dropdown)
+            'breed': ['exact'], 
             # 'gender': ['icontains'],    # Хүйс (Dropdown)
             # 'chip': ['icontains'],
             # 'birk': ['icontains'],

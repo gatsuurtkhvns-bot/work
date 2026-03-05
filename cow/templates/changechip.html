@@ -12,32 +12,7 @@
 
 {% block content %}
     <div class="max-w-2xl mx-auto mt-10 p-6 bg-white rounded-xl shadow-lg border border-gray-100">
-        <h2 class="text-2xl font-bold mb-6 text-gray-800 flex items-center gap-2">
-            <span class="text-blue-600">🔍</span> Мал хайх ба засах
-        </h2>
-
-        <form method="GET" class="space-y-4 mb-8">
-            <div class="flex gap-6 mb-2">
-                <label class="inline-flex items-center cursor-pointer">
-                    <input type="radio" name="search_type" value="birk" {% if search_type == 'birk' %}checked{% endif %} class="w-4 h-4 text-blue-600 focus:ring-blue-500">
-                    <span class="ml-2 text-sm font-medium text-gray-700">Биркээр хайх</span>
-                </label>
-                <label class="inline-flex items-center cursor-pointer">
-                    <input type="radio" name="search_type" value="chip" {% if search_type == 'chip' %}checked{% endif %} class="w-4 h-4 text-blue-600 focus:ring-blue-500">
-                    <span class="ml-2 text-sm font-medium text-gray-700">Чипээр хайх</span>
-                </label>
-            </div>
-
-            <div class="flex gap-2">
-                <input type="text" name="q" value="{{ query }}" required
-                    placeholder="{% if search_type == 'chip' %}Чипний дугаар оруулна уу...{% else %}Бирк дугаар оруулна уу...{% endif %}" 
-                    class="flex-1 border rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-blue-500 border-gray-300 outline-none">
-                <button type="submit" class="bg-blue-600 text-white px-8 py-2.5 rounded-lg hover:bg-blue-700 font-semibold transition-colors">
-                    Хайх
-                </button>
-            </div>
-        </form>
-
+        {% include 'partials/_cow_search.html' %}
         {% if cow %}
         <div class="bg-blue-50 p-6 rounded-lg border border-blue-100">
             <h3 class="text-sm font-semibold text-blue-800 uppercase mb-4 tracking-wider">Олдсон малын мэдээлэл:</h3>
@@ -60,14 +35,13 @@
 
                 <div class="pt-4 flex items-center justify-between border-t border-blue-200">
                     <div class="text-sm text-blue-700">
-                        <strong>Мэдээлэл:</strong>
-                        {% if cow.gender == 'F' %} 
-                            {{ 'ЭМ' }}
-                        {% else %} 
-                            {{ 'ЭР' }}
-                        {% endif %}
-                        | {{ cow.color }} | ЭХ: {{  cow.mother }} | {{ cow.age_display }}
-                        <div><strong>Одоогийн жин:</strong> <span class="text-orange-600 font-bold">{{ cow.latest_weight }}</span></div>
+                        Үүлдэр: {{ cow.breed }} | Хүйс: {{ cow.gender }} | Зүс: {{ cow.color }} | Эхийн-чип: {{  cow.mother }} | Нас: {{ cow.age_display }}
+                        <div>
+                            <strong>Одоогийн жин:</strong> 
+                            <span class="text-orange-600 font-bold">
+                                {{ cow.latest_weight }}
+                            </span>
+                        </div>
                     </div>
                     <button type="submit" class="bg-green-600 text-white px-10 py-2 rounded-lg hover:bg-green-700 shadow-md transition-all">
                         Шинэчлэх
@@ -81,6 +55,7 @@
         </div>
         {% endif %}
     </div>
+    
     <div class="max-w-2xl mx-auto mt-5">
         {% if messages %}
             {% for message in messages %}

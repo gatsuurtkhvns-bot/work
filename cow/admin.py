@@ -13,30 +13,29 @@ class UsersAdmin(admin.ModelAdmin):
     list_display = ('username', 'first_name', 'last_name', 'role', 'phone') 
     list_filter = ('role', 'gender')
 
-# 1. Excel импорт хийх нөөц (Resource) тохиргоо
+# 1. Олдохгүй бол алдаа заадаггүй шинэ Вижет үүсгэх
+class SafeForeignKeyWidget(ForeignKeyWidget):
+    def clean(self, value, row=None, *args, **kwargs):
+        # Хэрэв утга нь хоосон эсвэл 'nan' байвал шууд None буцаана
+        if not value or str(value).lower() in ["nan", "none", "", "чиплээгүй"]:
+            return None
+        
+        try:
+            # Баазаас хайж үзнэ
+            return super().clean(value, row, *args, **kwargs)
+        except self.model.DoesNotExist:
+            # Олдохгүй бол алдаа заахгүй, зүгээр л None буцаана
+            return None
+
 class CowResource(resources.ModelResource):
-    # ForeignKey талбаруудыг нэг бүрчлэн зарлаж, хоосон утга авч болохоор тохируулна
-    # breed = fields.Field(
-    #     column_name='breed',
-    #     attribute='breed',
-    #     widget=ForeignKeyWidget(Breed, 'name')
-    # )
-    # color = fields.Field(
-    #     column_name='color',
-    #     attribute='color',
-    #     widget=ForeignKeyWidget(Color, 'name')
-    # )
-    herd = fields.Field(
-        column_name='herd',
-        attribute='herd',
-        widget=ForeignKeyWidget(Herd, 'name')
-    )
-    # Mother-ийг өөрөөс нь хайх тул Excel-д хоосон бол Null болгох тохиргоо
+    birk = fields.Field(column_name='бирк', attribute='birk')
+    chip = fields.Field(column_name='чип', attribute='chip')
+    birth_date = fields.Field(column_name='төрсөн огноо', attribute='birth_date')
     mother = fields.Field(
-        column_name='mother_id',
-        attribute='mother',
-        widget=ForeignKeyWidget(Cow, 'pk') # Эсвэл 'birk'
-    )
+        attribute='mother', 
+        column_name='эхийн чип',
+        widget=ForeignKeyWidget(Cow, 'chip')
+        ) # 'chip' талбараар нь Database-ээс хайна
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -46,51 +45,77 @@ class CowResource(resources.ModelResource):
 
     class Meta:
         model = Cow
-        exclude = ('id', 'breed_id', 'color_id', 'mother_id', 'herd_id', 'sire_group_id') # 'id' талбарыг импортоос хасах. Ингэснээр Django өөрөө auto-increment хийнэ.
-        import_id_fields = ('birk',)  # Биркийг таних үндсэн талбар болгоно
-        # Багануудын дарааллыг Excel-тэйгээ яг тааруулж бичнэ
-        fields = ('birk', 'chip', 'breed', 'gender', 'birth_date', 'state', 'herd', 'color') 
+        import_id_fields = ('birk',)
+        # ЭНД ЧУХАЛ: Бүх талбарыг англиар (моделийн нэрээр) жагсаана
+        fields = ('birk', 'chip', 'gender', 'birth_date', 'state', 'breed', 'color', 'herd', 'mother')
         skip_unchanged = True
         report_skipped = True
-        
+        raise_errors = False
+
     def before_import_row(self, row, **kwargs):
-        # Excel-ийн хоосон нүднүүдийг (nan) Python-ий None болгох
+        # Хоосон утга цэвэрлэх
         for key in list(row.keys()):
-            if row[key] == "" or str(row[key]).lower() == "nan":
+            val = str(row[key]).strip().lower()
+            if val in ["", "nan", "none", "чиплээгүй"]:
                 row[key] = None
-            
-        birk_val = row.get('birk')
-        row['birka'] = str(birk_val).strip() if birk_val and str(birk_val).strip() != "" else None
-        
-        chip_val = row.get('chip')
-        row['chip'] = str(chip_val).strip()
-        # Хэрэв текст нь "чиплээгүй" эсвэл хоосон байвал шууд None болгоно
-        if row['chip'].lower() in ["чиплээгүй", "", "nan", "none"]:
-            row['chip'] = None
 
-        breed_name = row.get('breed') # эсвэл row[5]
+        # 1. Үүлдэр (Excel-ийн 'үүлдэр' баганаас аваад баазын 'breed' талбарт хийнэ)
+        breed_name = row.get('үүлдэр')
         if breed_name:
-            breed_name = str(breed_name).strip().lower().capitalize()
-            breed_obj, created = Breed.objects.get_or_create(name=breed_name)
-            row['breed'] = breed_obj.id 
+            breed_obj, _ = Breed.objects.get_or_create(name=str(breed_name).strip().title())
+            row['breed'] = breed_obj.id
 
-        # 1. Excel-ийн "color" баганаас утгыг авах db-д байхгүй бол нэмэх
-        color_name = row.get('color') # эсвэл row[5]
+        # 2. Зүс (Excel-ийн 'зүс' баганаас аваад баазын 'color' талбарт хийнэ)
+        color_name = row.get('зүс')
         if color_name:
-            color_name = str(color_name).strip().lower().capitalize()
-            # 2. Зүс байхгүй бол шинээр үүсгэх
-            color_obj, created = Color.objects.get_or_create(name=color_name)
-            # 3. Excel-ийн текстийг ID-гаар нь сольж Cow модельд өгөхөд бэлдэнэ
-            row['color'] = color_obj.id 
+            color_obj, _ = Color.objects.get_or_create(name=str(color_name).strip().title())
+            row['color'] = color_obj.id
 
+        # 3. Суурь/Сүрэг (Excel-ийн 'суурь' баганаас аваад баазын 'herd' талбарт хийнэ)
+        herd_name = row.get('суурь')
+        if herd_name:
+            herd_obj, _ = Herd.objects.get_or_create(name=str(herd_name).strip().title())
+            row['herd'] = herd_obj.id
+
+        # 4. Хүйс
+        gender_raw = str(row.get('хүйс', '')).lower()
+        row['gender'] = "Эр" if any(x in gender_raw for x in ['эр', 'er', 'm']) else "Эм"
+        
+        if not row.get('төлөв'):
+            row['state'] = 'хэвийн'
+        else:
+            row['state'] = row.get('төлөв')
+
+        # 3. Эхийн чипийг боловсруулах
+        m_chip = row.get('эхийн чип')
+        if m_chip:
+            # Баазаас чипээр нь эх малыг хайх
+            mother_obj = Cow.objects.filter(chip=str(m_chip).strip()).first()
+            print(f"Хайж буй чип: {m_chip}")
+            print(f"Олдсон объект: {mother_obj}")
+            print(f"Төрөл: {type(mother_obj)}")
+            print(f"Олдсон id: {mother_obj.id}")
+            if mother_obj:
+                # Хэрэв олдвол, 'mother' талбарт тэр малын ID-г онооно
+                #row['mother'] = mother_obj.id
+                # row['mother'] = mother_obj
+                row['mother_id'] = mother_obj.id
+            else:
+                # Олдохгүй бол хоосон орхино (алдаа заахгүй)
+                row['mother'] = None
+
+        birk_val = row.get('бирк')
+        new_chip = row.get('чип')
+        
         # Өгөгдлийн сангаас мал хайх
         cow = Cow.objects.filter(birk=birk_val).first()
         if cow:
             # 1. Хэрэв өмнө нь чиптэй байсан бол солигдсон эсэхийг шалгах
-            if cow.chip and row['chip'] and str(cow.chip) != str(row['chip']):
-                self.validation_errors.append(f" {birk_val} Бирктэй малын чип солигдсон байна: ({cow.chip} -> {chip_val})")
+            if cow.chip and new_chip and str(cow.chip) != str(new_chip):
+                self.validation_errors.append(f" {birk_val} Биркэнд өөр чиптэй мал бүртгэлтэй байна: ({cow.chip} -> {new_chip})")
             # 2. Хэрэв өмнө нь чипгүй байсан бол Excel-с none утгаар авна
-            elif not cow.chip and row['chip']:
+            elif not cow.chip and new_chip:
+                self.validation_errors.append(f" {birk_val} чип алгаа: ({cow.chip} -> {new_chip})")
                 pass
 
     def after_import(self, dataset, result, **kwargs):
@@ -98,7 +123,16 @@ class CowResource(resources.ModelResource):
         if self.validation_errors:
             errors_to_show = ["Импорт зогслоо! Дараах малуудын чип зөрүүтэй байна:"] + self.validation_errors
             raise ValidationError(errors_to_show)
-                       
+
+    def save_instance(self, instance, is_create, row, **kwargs):
+        # 5. Эхийн чип (Энэ нь 'mother' гэсэн талбарт оноогдоно)
+        mother_chip = row.get('эхийн чип')
+        if mother_chip:
+            mother_obj = Cow.objects.filter(chip=str(mother_chip).strip()).first()
+            if mother_obj:
+                instance.mother = mother_obj
+        super().save_instance(instance, is_create, row, **kwargs)   
+
 # # Админ хэсэгт Resource-оо холбох
 # class CowAdmin(ImportExportModelAdmin):
 #     resource_class = CowResource
@@ -121,7 +155,6 @@ class IDHistoryInline(admin.TabularInline):
 @admin.register(Cow)
 class CowAdmin(ImportExportModelAdmin): # Энгийн admin цонхноос excel import export хийлгэнэ
     resource_class = CowResource
-    list_display = ('birk', 'chip', 'breed',  'gender', 'state', 'last_update')
     list_filter = ('breed', 'state', 'gender', 'herd')
     search_fields = ('birk', 'chip', 'id_history__old_birk') # Хуучин биркээр хайх
     inlines = [IDHistoryInline]

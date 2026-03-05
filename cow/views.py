@@ -3,7 +3,7 @@ import pandas as pd
 import json
 from django.db import transaction
 from django.contrib import messages
-from .models import Cow, Breed, Color, Herd, LivestockExit, Insemination, WeightLog, HerdMovement
+from .models import Cow, Breed, Color, Herd, LivestockExit, Insemination, WeightLog, HerdMovement, HealthRecord
 from django.shortcuts import redirect, render
 from django.http import HttpResponse
 from django.contrib.auth.decorators import login_required, user_passes_test
@@ -13,6 +13,7 @@ from django.forms import modelformset_factory
 from datetime import datetime, date
 from django.utils.dateparse import parse_date
 from dateutil.relativedelta import relativedelta
+from .forms import VetMedicalForm
 
 # Зөвхөн Админ, Тоо бүртгэгч, Мал зүйч нарт эрх өгөх функц
 def can_import_excel(user):
@@ -148,7 +149,7 @@ def bulk_edit_cows(request):
     # has_filter = any(request.GET.get(key) for key in ['age', 'herd', 'gender', 'no_birk', 'is_pregnant', 'can_slaughter'])
     # request.GET дотор эдгээр түлхүүрүүд байгаа бол (хоосон байсан ч хамаагүй) 
     # хэрэглэгч 'Хайх' товчийг дарсан гэсэн үг.
-    search_keys = ['age', 'herd', 'gender', 'no_birk', 'is_pregnant', 'can_slaughter']
+    search_keys = ['age', 'herd', 'gender', 'breed', 'no_birk', 'is_pregnant', 'can_slaughter']
     has_filter = any(key in request.GET for key in search_keys)
 
     # query_params-ийг хуулж аваад өөрчилнө (Immutable QueryDict учраас)
@@ -174,7 +175,7 @@ def bulk_edit_cows(request):
 
     # 3. Formset үүсгэх (Одоо WeightLog учраас weight, note хоёулаа олдоно)
     # WeightFormSet = modelformset_factory(WeightLog, fields=('weight', 'note'), extra=0)
-    CowFormSet = modelformset_factory(Cow, fields=('herd', 'gender', 'color'), extra=0)
+    CowFormSet = modelformset_factory(Cow, fields=('herd', 'breed', 'gender', 'color'), extra=0)
 
     if request.method == 'POST':
         formset = CowFormSet(request.POST, queryset=cow_filter.qs)
@@ -349,3 +350,34 @@ def mortality_dashboard(request):
         'breed_labels': breed_labels, 'breed_data': breed_data,
     }
     return render(request, 'analytics/calf_mortality.html', context)
+
+def add_vet_visit(request):
+    query = request.GET.get('q', '').strip()
+    search_type = request.GET.get('search_type', 'birk')
+    cow = None
+    
+    if query:
+        if search_type == 'chip':
+            cow = Cow.objects.filter(chip=query).first()
+        else:
+            cow = Cow.objects.filter(birk=query).first()
+            
+    if request.method == "POST":
+        form = VetMedicalForm(request.POST)
+        if form.is_valid():
+            with transaction.atomic():
+                record = form.save() # Энд хадгалахад дээрх сигнал ажиллаж Cow-г өөрчилнө
+                messages.success(request, "Малын эмчийн тэмдэглэл хадгалагдлаа.")
+                return redirect('dashboard')
+    else:
+        # Хэрэв мал олдсон бол формын 'cattle' талбарт default-оор онооно
+        initial_values = {'cattle': cow} if cow else {}
+        form = VetMedicalForm(initial=initial_values)
+    
+    context = {
+        'form': form,
+        'cow': cow,
+        'query': query,
+        'search_type': search_type
+    }
+    return render(request, 'vet_visit.html', context)
