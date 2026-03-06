@@ -29,7 +29,6 @@ def import_cattle_excel(request):
         try:
             with transaction.atomic():
                 for row_idx, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
-                    print(f"Уншиж буй мөр: {row_idx}")
                     birk_val = row[0]
                     chip_val = row[1]
                     chip_val_str = str(chip_val) if chip_val else ""
@@ -63,7 +62,6 @@ def import_cattle_excel(request):
                         else:
                             # Мал олдоогүй бол шинээр үүсгэнэ, энэ үед чип заавал байх ёстойг дээр шалгачихсан байгаа
                             Cow.objects.create(birk=birk_val, chip=chip_val, gender=row[2])
-                        print(f"DB chip: {cow.chip}, Excel chip: {chip_val}")
                 messages.success(request, "Бүх дата амжилттай шинэчлэгдлээ.")
         except ValueError as e:
             messages.error(request, str(e))
@@ -137,7 +135,9 @@ def bulk_edit_cows(request):
     # data = request.GET.copy()
     
     # 1. Суурь queryset: Зөвхөн хэвийн үхрүүд
-    base_queryset = Cow.objects.filter(state='хэвийн').select_related('herd', 'breed', 'color')
+    base_queryset = Cow.objects.filter(
+        state__in=['хэвийн', 'хэвийн биш']
+    ).select_related('herd', 'breed', 'color')
 
     # 2. Шүүлтүүрийн датаг бэлдэх
     # 'all' байвал шүүлтүүргүй, үгүй бол URL-аас ирсэн параметрээр шүүнэ
@@ -357,18 +357,29 @@ def add_vet_visit(request):
     cow = None
     
     if query:
-        if search_type == 'chip':
-            cow = Cow.objects.filter(chip=query).first()
-        else:
-            cow = Cow.objects.filter(birk=query).first()
-            
+        cow = Cow.objects.filter(chip=query).first() if search_type == 'chip' else Cow.objects.filter(birk=query).first()
+    
+    # СУУРЬ ӨГӨГДӨЛ: Доор харагдах өвчтэй малын жагсаалтыг энд бэлдэнэ
+    base_queryset = Cow.objects.filter(state='хэвийн биш').select_related('herd', 'breed').order_by('-id')
+    cow_filter = CowFilter(request.GET, queryset=base_queryset)
+    active_sick_cows = cow_filter.qs
+
     if request.method == "POST":
-        form = VetMedicalForm(request.POST)
+        data = request.POST.copy()
+        
+        # Хайлтаар олдсон малын ID-г POST дата руу нэмнэ
+        if cow:
+            data['cattle'] = cow.id
+
+        form = VetMedicalForm(data, request.FILES)
+        
         if form.is_valid():
             with transaction.atomic():
                 record = form.save() # Энд хадгалахад дээрх сигнал ажиллаж Cow-г өөрчилнө
                 messages.success(request, "Малын эмчийн тэмдэглэл хадгалагдлаа.")
-                return redirect('dashboard')
+                # ХАМГИЙН ЧУХАЛ: Хадгалсны дараа ЦЭВЭР хуудас руу redirect хийх
+                # Ингэснээр 'cows' жагсаалт баазаас шинэчлэгдэж орж ирнэ.
+                return redirect('add_vet_visit')
     else:
         # Хэрэв мал олдсон бол формын 'cattle' талбарт default-оор онооно
         initial_values = {'cattle': cow} if cow else {}
@@ -378,6 +389,50 @@ def add_vet_visit(request):
         'form': form,
         'cow': cow,
         'query': query,
-        'search_type': search_type
+        'search_type': search_type,
+        'cows': active_sick_cows, # Доор харагдах жагсаалт
+        'filter': cow_filter,     # Шүүлтүүр
     }
     return render(request, 'vet_visit.html', context)
+
+@transaction.atomic
+def bulk_recover_cows(request):
+    # 1. Зөвхөн өвчтэй (хэвийн биш) малуудыг суурь queryset болгоно
+    base_queryset = Cow.objects.filter(state='хэвийн биш').select_related('herd', 'breed')
+    
+    # 2. Шүүлтүүр ажиллуулах
+    cow_filter = CowFilter(request.GET, queryset=base_queryset)
+    cows = cow_filter.qs
+
+    if request.method == 'POST':
+        # Чеклэгдсэн малуудын ID-г жагсаалтаар авах
+        selected_ids = request.POST.getlist('selected_cows')
+        
+        if selected_ids:
+            # Сонгогдсон малуудыг баазаас авах
+            selected_cows = Cow.objects.filter(id__in=selected_ids)
+            
+            for cow in selected_cows:
+                # А. Малын төлөвийг 'хэвийн' болгох
+                cow.state = 'хэвийн'
+                cow.save()
+                
+                # Б. Тухайн малын бүх идэвхтэй өвчний түүхийг 'recovered' болгож хаах
+                HealthRecord.objects.filter(
+                    cattle=cow, 
+                    status__in=['sick', 'treating', 'quarantine']
+                ).update(
+                    status='recovered',
+                    recovered_date=date.today()
+                )
+            
+            messages.success(request, f"Нийт {len(selected_ids)} мал амжилттай эдгэрсэн гэж бүртгэгдлээ.")
+        else:
+            messages.warning(request, "Та эрүүл болгох малаа сонгоно уу.")
+            
+        return redirect(request.get_full_path())
+
+    return render(request, 'vet_visit.html', {
+        'filter': cow_filter,
+        'cows': cows,
+    })

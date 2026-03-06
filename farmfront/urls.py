@@ -39,7 +39,7 @@ urlpatterns = [
     path('add_vet_visit/', cowview.add_vet_visit, name='add_vet_visit'),
     path('', include('cow.urls')),
     path('', cowview.dashboard_view, name='dashboard'), # Нүүр хуудас
-]
+] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 # Хөгжүүлэлтийн явцад медиа файлуудыг харуулах тохиргоо
 if settings.DEBUG:

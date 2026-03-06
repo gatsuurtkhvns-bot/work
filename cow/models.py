@@ -326,6 +326,7 @@ class HealthRecord(models.Model):
     recovered_date = models.DateField(null=True, blank=True, verbose_name="Эдгэрсэн огноо")
     
     vet_notes = models.TextField(verbose_name="Эмчийн тэмдэглэл", blank=True)
+    image = models.ImageField(upload_to='health_records/%Y/%m/%d/', null=True, blank=True)
 
     class Meta:
         verbose_name = "Эрүүл мэндийн бүртгэл"

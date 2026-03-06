@@ -17,10 +17,13 @@ class VetMedicalForm(forms.ModelForm):
 
     class Meta:
         model = HealthRecord
-        fields = ['cattle', 'diagnosis', 'symptoms', 'treatment', 'vet_notes']
+        fields = ['action_type', 'diagnosis', 'symptoms', 'treatment', 'vet_notes', 'image']
         widgets = {
-            'cattle': forms.Select(attrs={'class': 'select2'}), # Мал сонгох
+            # 'cattle': forms.Select(attrs={'class': 'select2'}), # Мал сонгох
             'vet_notes': forms.Textarea(attrs={'rows': 3, 'placeholder': '    Нэмэлт тайлбар...'}),
+            'image': forms.FileInput(attrs={
+                'class': 'block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100'
+            }),
         }
 
     def __init__(self, *args, **kwargs):
