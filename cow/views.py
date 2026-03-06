@@ -366,20 +366,28 @@ def add_vet_visit(request):
 
     if request.method == "POST":
         data = request.POST.copy()
-        
         # Хайлтаар олдсон малын ID-г POST дата руу нэмнэ
         if cow:
             data['cattle'] = cow.id
 
-        form = VetMedicalForm(data, request.FILES)
+        form = VetMedicalForm(request.POST)
+        files = request.FILES.getlist('images')
         
         if form.is_valid():
             with transaction.atomic():
                 record = form.save() # Энд хадгалахад дээрх сигнал ажиллаж Cow-г өөрчилнө
                 messages.success(request, "Малын эмчийн тэмдэглэл хадгалагдлаа.")
-                # ХАМГИЙН ЧУХАЛ: Хадгалсны дараа ЦЭВЭР хуудас руу redirect хийх
-                # Ингэснээр 'cows' жагсаалт баазаас шинэчлэгдэж орж ирнэ.
-                return redirect('add_vet_visit')
+                images = request.FILES.getlist('images')
+            for i, img in enumerate(files):
+                # HTML-ээс 'caption_0', 'caption_1' гэх мэтээр ирнэ
+                caption_text = request.POST.get(f'caption_{i}', '')
+                
+                HealthRecordImage.objects.create(
+                    record=record, 
+                    image=img, 
+                    caption=caption_text
+                )
+            return redirect('add_vet_visit')
     else:
         # Хэрэв мал олдсон бол формын 'cattle' талбарт default-оор онооно
         initial_values = {'cattle': cow} if cow else {}

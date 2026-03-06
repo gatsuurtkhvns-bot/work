@@ -17,10 +17,11 @@ class VetMedicalForm(forms.ModelForm):
 
     class Meta:
         model = HealthRecord
-        fields = ['action_type', 'diagnosis', 'symptoms', 'treatment', 'vet_notes', 'image']
+        fields = ['cattle', 'action_type', 'diagnosis', 'symptoms', 'treatment', 'vet_notes', 'image']
         widgets = {
-            # 'cattle': forms.Select(attrs={'class': 'select2'}), # Мал сонгох
-            'vet_notes': forms.Textarea(attrs={'rows': 3, 'placeholder': '    Нэмэлт тайлбар...'}),
+            'cattle': forms.HiddenInput(), # Энэ нь HTML дээр <input type="hidden"> үүсгэнэ
+            'diagnosis': forms.Select(attrs={'class': 'form-control'}),
+            'vet_notes': forms.Textarea(attrs={'rows': 2, 'placeholder': 'Нэмэлт тайлбар...'}),
             'image': forms.FileInput(attrs={
                 'class': 'block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100'
             }),
@@ -28,10 +29,16 @@ class VetMedicalForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-
+        
+        # Шууд self.fields['cattle'] гэж хандахын оронд шалгаж үзэх
+        if 'cattle' in self.fields:
+            # Жишээ нь: self.fields['cattle'].queryset = ... эсвэл бусад тохиргоо
+            self.fields['cattle'].widget = forms.HiddenInput() # Харагдуулахгүй болгох хамгийн зөв арга
+        
         # Бүх талбарт Tailwind-н ижил загвар нэмэх
         common_classes = "block w-full px-4 py-3 rounded-lg border-gray-300 shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm border"
         for field_name in self.fields:
+            print(field_name)
             self.fields[field_name].widget.attrs.update({
                 'class': common_classes
             })

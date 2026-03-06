@@ -8,6 +8,7 @@ from django.contrib.auth.models import AbstractUser
 import uuid
 from django.db.models.signals import post_save
 from django.dispatch import receiver
+import os
 
 class Users(AbstractUser): # AbstractUser-аас удамшуулна
     groups = models.ManyToManyField(
@@ -335,6 +336,18 @@ class HealthRecord(models.Model):
     def __str__(self):
         return f"{self.cattle.chip} - {self.diagnosis} ({self.get_status_display()})"   
 
+def get_upload_path(instance, filename):
+    # instance нь HealthRecordImage-ийн объект байна
+    cow_id = instance.record.cattle.id
+    record_id = instance.record.id
+    # Зам: health_records/cow_12/record_45/image_name.jpg
+    return os.path.join('health_records', f'cow_{cow_id}', f'record_{record_id}', filename) 
+
+class HealthRecordImage(models.Model):
+    record = models.ForeignKey(HealthRecord, related_name='images', on_delete=models.CASCADE)
+    image = models.ImageField(upload_to=get_upload_path) 
+    caption = models.CharField(max_length=255, null=True, blank=True, verbose_name="Зургийн тайлбар")
+    
 class WeightLog(models.Model):
     cattle = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='weights', verbose_name="Чип №")
     weight = models.DecimalField(max_digits=6, decimal_places=2, verbose_name="Жин (кг)")

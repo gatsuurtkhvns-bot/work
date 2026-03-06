@@ -36,7 +36,7 @@
             </div>
         </div>
 
-        <div class="max-w-2xl mx-auto mt-4 px-4">
+        <!-- <div class="max-w-2xl mx-auto mt-4 px-4">
             {% if messages %}
                 {% for message in messages %}
                     <div class="p-4 mb-4 rounded-lg bg-green-100 text-green-700 border border-green-200 shadow-lg">
@@ -44,14 +44,14 @@
                     </div>
                 {% endfor %}
             {% endif %}
-        </div>
+        </div> -->
         
         <div class="max-w-2xl mx-auto">
             <div class="bg-white shadow-xl rounded-2xl overflow-hidden">
                 <form method="post" enctype="multipart/form-data" class="p-2 space-y-2">
                     {% csrf_token %}
                     {% if cow %}
-                        <input type="hidden" name="cattle" value="{{ cow.id }}">
+                        {{ form.cattle }}
                     {% endif %}
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <!-- <div>
@@ -78,7 +78,7 @@
                                 <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                                     <i class="fa-solid fa-file-medical text-gray-400"></i>
                                 </div>
-                                {{ form.diagnosis }}
+                                {{ form.diagnosis|add_class:"pl-5" }}
                             </div>
                         </div>
                     </div>
@@ -100,22 +100,52 @@
                                 <div class="absolute top-3 left-3 pointer-events-none">
                                     <i class="fa-solid fa-pen-to-square text-gray-400"></i>
                                 </div>
-                                {{ form.vet_notes }}
+                                {{ form.vet_notes|add_class:"pl-10" }}
                             </div>
                         </div>
                     </div>
-                    <div class="mt-4">
-                        <label class="block text-sm font-semibold text-gray-700 mb-2">Зураг хавсаргах (Онош баталгаажуулах)</label>
+
+                    <!-- <div class="mt-6">
+                        <label class="block text-sm font-bold text-gray-700 mb-2">📸 Онош баталгаажуулах зураг</label>
+                        
                         <div class="flex items-center justify-center w-full">
-                            <label class="flex flex-col items-center justify-center w-full h-32 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 text-gray-400 hover:text-blue-500 transition-all">
-                                <div class="flex flex-col items-center justify-center pt-5 pb-6">
-                                    <i class="fa-solid fa-cloud-arrow-up text-2xl mb-2"></i>
-                                    <p class="mb-2 text-sm italic">Зураг сонгох бол энд дарна уу</p>
+                            <label for="id_image" 
+                                class="flex flex-col items-center justify-center w-full h-40 border-2 border-gray-300 border-dashed rounded-xl cursor-pointer bg-gray-50 hover:bg-blue-50 hover:border-blue-400 transition-all group">
+                                
+                                <div id="upload-placeholder" class="flex flex-col items-center justify-center pt-5 pb-6 text-center px-4">
+                                    <i class="fa-solid fa-cloud-arrow-up text-4xl text-gray-400 group-hover:text-blue-500 mb-3"></i>
+                                    <p class="mb-1 text-sm text-gray-600 font-semibold group-hover:text-blue-600">Зураг сонгох бол энд дарна уу</p>
+                                    <p class="text-xs text-gray-400">JPG, PNG эсвэл Smartphone зураг (Max 10MB)</p>
                                 </div>
-                                {{ form.image }}
+
+                                <div id="image-preview-container" class="hidden w-full h-full p-2 relative">
+                                    <img id="image-preview" src="#" alt="Preview" class="w-full h-full object-contain rounded-lg shadow-sm">
+                                    <div class="absolute bottom-4 right-4 bg-blue-600 text-white text-xs px-2 py-1 rounded-full shadow">
+                                        Зургийг сольж болно
+                                    </div>
+                                </div>
+
+                                <input type="file" name="image" id="id_image" accept="image/*" class="hidden">
                             </label>
                         </div>
+                    </div> -->
+                    <div class="mt-6">
+                        <label class="block text-sm font-bold text-gray-700 mb-2">📸 Зураг болон тайлбар нэмэх</label>
+                        
+                        <div class="flex items-center justify-center w-full mb-4">
+                            <label for="id_images" class="flex flex-col items-center justify-center w-full h-24 border-2 border-gray-300 border-dashed rounded-xl cursor-pointer bg-gray-50 hover:bg-blue-50 transition-all">
+                                <div class="flex items-center space-x-2">
+                                    <i class="fa-solid fa-plus-circle text-blue-500"></i>
+                                    <span class="text-sm font-medium text-gray-600">Зургууд сонгох</span>
+                                </div>
+                                <input type="file" name="images" id="id_images" accept="image/*" multiple class="hidden">
+                            </label>
+                        </div>
+
+                        <div id="image-upload-list" class="space-y-3">
+                            </div>
                     </div>
+                    
                     <div class="pt-4">
                         <button type="submit" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150">
                             💾 Бүртгэлийг хадгалах
@@ -164,6 +194,11 @@
                                 <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Сүрэг</th>
                                 <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Өвчний түүх</th>
                                 <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Нас</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">
+                                    {% if record.image %}
+                                        <img src="{{ record.image.url }}" class="w-20 h-20 object-cover rounded-lg">
+                                    {% endif %}
+                                </th>
                             </tr>
                         </thead>
                         
@@ -207,6 +242,51 @@
         const checkboxes = document.querySelectorAll('.cow-checkbox');
         checkboxes.forEach(cb => cb.checked = this.checked);
     });
+</script>
+<!-- <script>
+    const fileInput = document.getElementById('id_image');
+    const previewContainer = document.getElementById('image-preview-container');
+    const previewImage = document.getElementById('image-preview');
+    const placeholder = document.getElementById('upload-placeholder');
+
+    fileInput.onchange = evt => {
+        const [file] = fileInput.files;
+        if (file) {
+            // Зургийг уншиж харуулах
+            previewImage.src = URL.createObjectURL(file);
+            
+            // Хуучин бичгийг нууж, зургийг харуулах
+            placeholder.classList.add('hidden');
+            previewContainer.classList.remove('hidden');
+        }
+    }
+</script> -->
+<script>
+    const fileInput = document.getElementById('id_images');
+    const uploadList = document.getElementById('image-upload-list');
+
+    fileInput.onchange = evt => {
+        uploadList.innerHTML = '';
+        const files = Array.from(fileInput.files);
+        
+        files.forEach((file, index) => {
+            const reader = new FileReader();
+            reader.onload = e => {
+                const item = document.createElement('div');
+                item.className = "flex items-center space-x-3 p-3 bg-white border rounded-lg shadow-sm";
+                item.innerHTML = `
+                    <img src="${e.target.result}" class="h-16 w-16 object-cover rounded shadow-inner">
+                    <div class="flex-1">
+                        <input type="text" name="caption_${index}" 
+                               placeholder="${index + 1}-р зургийн тайлбар..." 
+                               class="w-full text-sm border-gray-300 rounded-md focus:ring-blue-500">
+                    </div>
+                `;
+                uploadList.appendChild(item);
+            };
+            reader.readAsDataURL(file);
+        });
+    }
 </script>
     
 {% endblock %}
