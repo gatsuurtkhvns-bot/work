@@ -194,11 +194,7 @@
                                 <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Сүрэг</th>
                                 <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Өвчний түүх</th>
                                 <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Нас</th>
-                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">
-                                    {% if record.image %}
-                                        <img src="{{ record.image.url }}" class="w-20 h-20 object-cover rounded-lg">
-                                    {% endif %}
-                                </th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Зураг</th>
                             </tr>
                         </thead>
                         
@@ -221,6 +217,19 @@
                                     {% endfor %}
                                 </td>
                                 <td class="px-6 py-4 text-sm">{{ cow.age_display }}</td>
+                                <td class="px-6 py-4 text-sm">
+                                    <div class="grid grid-cols-2 gap-4 mt-4">
+                                        {% for img in record.images.all %}
+                                        <div class="border rounded-lg overflow-hidden bg-white shadow-sm">
+                                            <img src="{{ img.image.url }}" class="w-full h-40 object-cover cursor-zoom-in">
+                                            {% if img.caption %}
+                                                <p class="p-2 text-xs text-gray-600 font-medium italic border-t">{{ img.caption }}</p>
+                                            {% endif %}
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </td>
+                                
                             </tr>
                             {% empty %}
                             <tr>
@@ -243,49 +252,69 @@
         checkboxes.forEach(cb => cb.checked = this.checked);
     });
 </script>
-<!-- <script>
-    const fileInput = document.getElementById('id_image');
-    const previewContainer = document.getElementById('image-preview-container');
-    const previewImage = document.getElementById('image-preview');
-    const placeholder = document.getElementById('upload-placeholder');
-
-    fileInput.onchange = evt => {
-        const [file] = fileInput.files;
-        if (file) {
-            // Зургийг уншиж харуулах
-            previewImage.src = URL.createObjectURL(file);
-            
-            // Хуучин бичгийг нууж, зургийг харуулах
-            placeholder.classList.add('hidden');
-            previewContainer.classList.remove('hidden');
-        }
-    }
-</script> -->
 <script>
+    let allSelectedFiles = []; // Сонгосон файлуудыг хадгалах жагсаалт
+
     const fileInput = document.getElementById('id_images');
     const uploadList = document.getElementById('image-upload-list');
 
     fileInput.onchange = evt => {
-        uploadList.innerHTML = '';
-        const files = Array.from(fileInput.files);
+        const newFiles = Array.from(fileInput.files);
         
-        files.forEach((file, index) => {
+        newFiles.forEach(file => {
+            allSelectedFiles.push(file);
+            renderList(); // Жагсаалтыг дахин зурах
+        });
+
+        updateFileInput(); // Input-ийн файлыг шинэчлэх
+        fileInput.value = ''; // Input-ийг цэвэрлэх (дахин ижил зураг сонгож болохоор)
+    };
+
+    // Жагсаалтыг дэлгэцэнд харуулах функц
+    function renderList() {
+        uploadList.innerHTML = ''; // Одоо байгааг цэвэрлээд шинээр зурна
+        
+        allSelectedFiles.forEach((file, index) => {
             const reader = new FileReader();
             reader.onload = e => {
                 const item = document.createElement('div');
-                item.className = "flex items-center space-x-3 p-3 bg-white border rounded-lg shadow-sm";
+                item.className = "flex items-center space-x-3 p-3 bg-white border rounded-lg shadow-sm mb-3 animate-fade-in";
                 item.innerHTML = `
-                    <img src="${e.target.result}" class="h-16 w-16 object-cover rounded shadow-inner">
+                    <div class="relative group">
+                        <img src="${e.target.result}" class="h-16 w-16 object-cover rounded shadow-inner">
+                        <div class="absolute inset-0 bg-black bg-opacity-40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity rounded">
+                            <span class="text-white text-[10px]">Зураг ${index + 1}</span>
+                        </div>
+                    </div>
                     <div class="flex-1">
                         <input type="text" name="caption_${index}" 
-                               placeholder="${index + 1}-р зургийн тайлбар..." 
-                               class="w-full text-sm border-gray-300 rounded-md focus:ring-blue-500">
+                            placeholder="Зургийн тайлбар..." 
+                            class="w-full text-sm border-gray-300 rounded-md focus:ring-blue-500 py-1">
                     </div>
+                    <button type="button" onclick="removeImage(${index})" class="p-2 text-red-500 hover:bg-red-50 rounded-full transition-colors">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
                 `;
                 uploadList.appendChild(item);
             };
             reader.readAsDataURL(file);
         });
+    }
+
+    // Зургийг хасах функц
+    function removeImage(index) {
+        allSelectedFiles.splice(index, 1); // Жагсаалтаас устгах
+        renderList(); // Дэлгэцийг шинэчлэх
+        updateFileInput(); // Input-ийг шинэчлэх
+    }
+
+    // Хамгийн чухал хэсэг: Сервер рүү илгээх файлуудыг синхрончлох
+    function updateFileInput() {
+        const dataTransfer = new DataTransfer();
+        allSelectedFiles.forEach(file => {
+            dataTransfer.items.add(file);
+        });
+        fileInput.files = dataTransfer.files; // Одоогийн жагсаалтыг жинхэнэ input-рүү хуулна
     }
 </script>
     

@@ -3,7 +3,7 @@ import pandas as pd
 import json
 from django.db import transaction
 from django.contrib import messages
-from .models import Cow, Breed, Color, Herd, LivestockExit, Insemination, WeightLog, HerdMovement, HealthRecord
+from .models import Cow, Breed, Color, Herd, LivestockExit, Insemination, WeightLog, HerdMovement, HealthRecord, HealthRecordImage
 from django.shortcuts import redirect, render
 from django.http import HttpResponse
 from django.contrib.auth.decorators import login_required, user_passes_test
