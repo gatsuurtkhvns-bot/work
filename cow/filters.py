@@ -23,7 +23,7 @@ class CowFilter(django_filters.FilterSet):
     # 2. Хээлтэй эсэхээр шүүх (Insemination-тай холбогдсон эсэхийг шалгана)
     is_pregnant = django_filters.BooleanFilter(
         method='filter_by_pregnancy', 
-        label="Хээлтүүлэгт орсон",
+        label="Хээлтэй эсэх",
         widget=django_filters.widgets.forms.Select(choices=[
             ('', 'Бүгд'),
             (True, 'Тийм'),
@@ -63,7 +63,7 @@ class CowFilter(django_filters.FilterSet):
     can_slaughter = django_filters.ChoiceFilter(
         choices=[('yes', '✅ Тийм ')],
         method='filter_can_slaughter',
-        label='Шинжилгээ'
+        label='Махлах боломжтой'
     )
 
     barren_cows = django_filters.ChoiceFilter(
@@ -196,3 +196,13 @@ class CowFilter(django_filters.FilterSet):
                 herd_id=F('mother__herd_id')
             )
         return queryset
+    
+    def __init__(self, *args, **kwargs):
+        # exclude_fields гэсэн түлхүүр үгийг салгаж авна
+        exclude_fields = kwargs.pop('exclude_fields', [])
+        super(CowFilter, self).__init__(*args, **kwargs)
+        
+        # Хэрэггүй талбаруудыг устгах
+        for field_name in exclude_fields:
+            if field_name in self.filters:
+                del self.filters[field_name]

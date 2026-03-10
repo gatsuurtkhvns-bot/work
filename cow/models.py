@@ -401,7 +401,7 @@ class LivestockExit(models.Model):
 
     def save(self, *args, **kwargs):
         # Акт үүсмэгц тухайн малыг идэвхгүй болгоно
-        self.cow.is_active = False
+        self.cow.state = 'үхсэн'
         self.cow.save()
         super().save(*args, **kwargs)    
 

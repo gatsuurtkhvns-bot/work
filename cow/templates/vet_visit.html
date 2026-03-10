@@ -48,21 +48,12 @@
         
         <div class="max-w-2xl mx-auto">
             <div class="bg-white shadow-xl rounded-2xl overflow-hidden">
-                <form method="post" enctype="multipart/form-data" class="p-2 space-y-2">
+                <form method="post" enctype="multipart/form-data" class="p-2 space-y-2" action="{% url 'add_vet_visit' %}">
                     {% csrf_token %}
                     {% if cow %}
                         {{ form.cattle }}
                     {% endif %}
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <!-- <div>
-                            <label class="block text-sm font-semibold text-gray-700 mb-2">Мал сонгох (Чип)</label>
-                            <div class="relative">
-                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                    <i class="fa-solid fa-cow text-gray-400"></i>
-                                </div>
-                                {{ form.cattle }}
-                            </div>
-                        </div> -->
                         <div>
                             <label class="block text-sm font-semibold text-gray-700 mb-2">Үйлдэл</label>
                             <div class="relative">
@@ -89,7 +80,7 @@
                             {{ form.symptoms }}
                         </div>
                         <div>
-                            <label>Хийгдсэн эмчилгээ</label>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">Хийгдсэн эмчилгээ</label>
                             {{ form.treatment }}
                         </div>
                     </div>
@@ -104,31 +95,6 @@
                             </div>
                         </div>
                     </div>
-
-                    <!-- <div class="mt-6">
-                        <label class="block text-sm font-bold text-gray-700 mb-2">📸 Онош баталгаажуулах зураг</label>
-                        
-                        <div class="flex items-center justify-center w-full">
-                            <label for="id_image" 
-                                class="flex flex-col items-center justify-center w-full h-40 border-2 border-gray-300 border-dashed rounded-xl cursor-pointer bg-gray-50 hover:bg-blue-50 hover:border-blue-400 transition-all group">
-                                
-                                <div id="upload-placeholder" class="flex flex-col items-center justify-center pt-5 pb-6 text-center px-4">
-                                    <i class="fa-solid fa-cloud-arrow-up text-4xl text-gray-400 group-hover:text-blue-500 mb-3"></i>
-                                    <p class="mb-1 text-sm text-gray-600 font-semibold group-hover:text-blue-600">Зураг сонгох бол энд дарна уу</p>
-                                    <p class="text-xs text-gray-400">JPG, PNG эсвэл Smartphone зураг (Max 10MB)</p>
-                                </div>
-
-                                <div id="image-preview-container" class="hidden w-full h-full p-2 relative">
-                                    <img id="image-preview" src="#" alt="Preview" class="w-full h-full object-contain rounded-lg shadow-sm">
-                                    <div class="absolute bottom-4 right-4 bg-blue-600 text-white text-xs px-2 py-1 rounded-full shadow">
-                                        Зургийг сольж болно
-                                    </div>
-                                </div>
-
-                                <input type="file" name="image" id="id_image" accept="image/*" class="hidden">
-                            </label>
-                        </div>
-                    </div> -->
                     <div class="mt-6">
                         <label class="block text-sm font-bold text-gray-700 mb-2">📸 Зураг болон тайлбар нэмэх</label>
                         
@@ -143,10 +109,11 @@
                         </div>
 
                         <div id="image-upload-list" class="space-y-3">
-                            </div>
+                        </div>
                     </div>
                     
                     <div class="pt-4">
+                        <input type="hidden" name="form_type" value="new_visit">
                         <button type="submit" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150">
                             💾 Бүртгэлийг хадгалах
                         </button>
@@ -169,15 +136,47 @@
         </div>
 
         <div class="max-w-2xl mx-auto">
+            <form method="get" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Суурь:</label>
+                    {% render_field filter.form.herd class="w-full rounded-lg border-gray-300 text-sm" %}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Үүлдэр сонгох:</label>
+                    {% render_field filter.form.breed class="w-full rounded-lg border-gray-300 text-sm" %}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Нас</label>
+                    {% render_field filter.form.age class="w-full rounded-lg border-gray-300 text-sm" %}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Хүйс сонгох:</label>
+                    {% render_field  filter.form.gender class="w-full rounded-lg border-gray-300 text-sm" %}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Чип</label>
+                    {{ filter.form.chip }}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Бирк</label>
+                    {{ filter.form.birk }}
+                </div>
+                <button type="submit" class="bg-blue-600 text-white rounded-lg px-4 py-2 hover:bg-blue-700">🔍 Шүүх</button>
+            </form>
+        </div>
+
+        <!-- <div class="max-w-2xl mx-auto">
             <form method="get" class="grid grid-cols-1 md:grid-cols-4 gap-4">
                 {{ filter.form.as_p }}
                 <button type="submit" class="bg-blue-600 text-white rounded-lg px-4 py-2 hover:bg-blue-700">🔍 Шүүх</button>
             </form>
-        </div>
+        </div> -->
+
         <div class="max-w-2xl mx-auto">
              <form method="post">
                 {% csrf_token %}
                 <div class="mb-4 flex gap-4">
+                    <input type="hidden" name="form_type" value="mark_recovered">
                     <button type="submit" class="bg-green-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-green-700 shadow-md transition-all">
                         ✨ Сонгосон мал "Эрүүл" болсон
                     </button>
@@ -210,12 +209,27 @@
                                 </td>
                                 <td class="px-6 py-4 text-sm text-gray-600">{{ cow.herd.name }}</td>
                                 <td class="px-6 py-4">
-                                    {% for health in cow.health_history.all %}
-                                        {% if health.status != 'recovered' %}
-                                        <span class="block text-xs text-red-600 font-medium">• {{ health.diagnosis }}</span>
-                                        {% endif %}
-                                    {% endfor %}
+                                    <div class="flex flex-col gap-2 min-w-[200px]">
+                                        {% for hr in cow.health_history.all %}
+                                            {% if hr.status != 'recovered' %}
+                                            <div class="flex items-center justify-between bg-blue-50 border border-blue-200 p-2 rounded-lg shadow-sm">
+                                                <div class="flex-1 mr-2">
+                                                    <p class="text-xs font-bold text-blue-900">{{ hr.diagnosis }}</p>
+                                                    <p class="text-[10px] text-blue-600">{{ hr.created_at|date:"Y.m.d" }}</p>
+                                                </div>
+                                                <form method="post" onsubmit="return confirm('Эдгэрсэн гэж тэмдэглэх үү?');">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="record_id" value="{{ hr.id }}">
+                                                    <button type="submit" class="bg-green-500 hover:bg-green-600 text-white text-[10px] px-2 py-1 rounded transition-colors font-bold shadow-sm">
+                                                        Эдгэрсэн
+                                                    </button>
+                                                </form>
+                                            </div>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </div>
                                 </td>
+
                                 <td class="px-6 py-4 text-sm">{{ cow.age_display }}</td>
                                 <td class="px-6 py-4 text-sm">
                                     <div class="grid grid-cols-2 gap-4 mt-4">
@@ -229,7 +243,6 @@
                                         {% endfor %}
                                     </div>
                                 </td>
-                                
                             </tr>
                             {% empty %}
                             <tr>
