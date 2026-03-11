@@ -7,6 +7,7 @@ from .models import Users, Herd, SireGroup, Breed, Color, Cow, Insemination, Hea
 from django.core.exceptions import ValidationError
 from django.contrib import messages
 from django.utils.safestring import mark_safe
+from django.utils.translation import gettext_lazy as _
 
 @admin.register(Users)
 class UsersAdmin(admin.ModelAdmin):
@@ -91,10 +92,6 @@ class CowResource(resources.ModelResource):
         if m_chip:
             # Баазаас чипээр нь эх малыг хайх
             mother_obj = Cow.objects.filter(chip=str(m_chip).strip()).first()
-            print(f"Хайж буй чип: {m_chip}")
-            print(f"Олдсон объект: {mother_obj}")
-            print(f"Төрөл: {type(mother_obj)}")
-            print(f"Олдсон id: {mother_obj.id}")
             if mother_obj:
                 # Хэрэв олдвол, 'mother' талбарт тэр малын ID-г онооно
                 #row['mother'] = mother_obj.id

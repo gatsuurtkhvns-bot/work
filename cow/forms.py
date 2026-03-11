@@ -38,7 +38,6 @@ class VetMedicalForm(forms.ModelForm):
         # Бүх талбарт Tailwind-н ижил загвар нэмэх
         common_classes = "block w-full px-4 py-3 rounded-lg border-gray-300 shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm border"
         for field_name in self.fields:
-            print(field_name)
             self.fields[field_name].widget.attrs.update({
                 'class': common_classes
             })
@@ -56,7 +55,6 @@ class VetMedicalForm(forms.ModelForm):
         except FileNotFoundError:
             # Файл олдохгүй бол хоосон жагсаалт эсвэл үндсэн утга онооно
             self.fields['diagnosis'].choices = [('Бусад', 'Бусад')]
-            print(f"АНХААР: {json_path} файл олдсонгүй!")
 
         # Зөвхөн амьд байгаа малуудыг жагсаалтанд харуулна
         self.fields['cattle'].queryset = Cow.objects.filter(state__in=['хэвийн', 'хэвийн биш'])

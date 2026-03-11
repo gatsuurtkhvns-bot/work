@@ -14,6 +14,7 @@ from datetime import datetime, date
 from django.utils.dateparse import parse_date
 from dateutil.relativedelta import relativedelta
 from .forms import VetMedicalForm
+from django.contrib.auth.decorators import login_required
 
 # Зөвхөн Админ, Тоо бүртгэгч, Мал зүйч нарт эрх өгөх функц
 def can_import_excel(user):
@@ -351,15 +352,16 @@ def mortality_dashboard(request):
     }
     return render(request, 'analytics/calf_mortality.html', context)
 
+@login_required
 @transaction.atomic
 def add_vet_visit(request):
     query = request.GET.get('q', '').strip()
     search_type = request.GET.get('search_type', 'birk')
     cow = None
-    
+    herder = None
     if query:
-        cow = Cow.objects.filter(chip=query).first() if search_type == 'chip' else Cow.objects.filter(birk=query).first()
-    
+        cow = Cow.objects.filter(chip=query).exclude(state='үхсэн').first() if search_type == 'chip' else Cow.objects.filter(birk=query).exclude(state='үхсэн').first()
+
     # СУУРЬ ӨГӨГДӨЛ: Доор харагдах өвчтэй малын жагсаалтыг энд бэлдэнэ
     base_queryset = Cow.objects.filter(state='хэвийн биш').select_related('herd', 'breed').order_by('-id')
     exclude = ['no_birk', 'barren_cows', 'with_mother_in_herd', 'can_slaughter']
@@ -370,21 +372,22 @@ def add_vet_visit(request):
     
     if request.method == "POST":
         form_type = request.POST.get('form_type')
-        
         if form_type == 'new_visit':
             data = request.POST.copy()
             # Хайлтаар олдсон малын ID-г POST дата руу нэмнэ
             if cow:
+                herder = cow.herd_id
                 data['cattle'] = cow.id
-
+            
             form = VetMedicalForm(request.POST)
             files = request.FILES.getlist('images')
             
             if form.is_valid():
                 with transaction.atomic():
                     record = form.save() # Энд хадгалахад дээрх сигнал ажиллаж Cow-г өөрчилнө
-                    if record.action_type == 'DEATH': 
-                        print('үхсэн')
+                    action_type = form.cleaned_data.get('action_type')
+                    
+                    if action_type == 'DEATH': 
                         cow = record.cattle
                         cow.state = 'үхсэн'
                         cow.save()
@@ -396,7 +399,7 @@ def add_vet_visit(request):
                             date=date.today(),
                             reason=record.diagnosis, # Оношийг шалтгаан болгож авах
                             approved_by_vet=request.user, # Одоогийн нэвтэрсэн эмч
-                            witness_malchin=cow.herd,
+                            witness_malchin=herder,
                             document_no=f"ACT-{record.id}-{cow.chip if cow.chip else cow.birk}", # Дахин давтагдахгүй дугаар
                         )
 

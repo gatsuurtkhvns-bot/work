@@ -16,14 +16,14 @@ class Users(AbstractUser): # AbstractUser-аас удамшуулна
         related_name='cow_user_set', # Энэ нэрийг өөрчилж байна
         blank=True,
         help_text='The groups this user belongs to.',
-        verbose_name='groups',
+        verbose_name='хэрэглэгчийн бүлэг',
     )
     user_permissions = models.ManyToManyField(
         'auth.Permission',
         related_name='cow_user_permissions_set', # Энэ нэрийг өөрчилж байна
         blank=True,
         help_text='Specific permissions for this user.',
-        verbose_name='user permissions',
+        verbose_name='хэрэглэгч эрх зөвшөөрөл',
     )
     ROLE_ADMIN= 'AD'
     ROLE_MALCHIN= 'MA'
@@ -119,10 +119,10 @@ class Cow(models.Model):
     chip = models.CharField(max_length=20, null=True, blank=True, verbose_name="Чип")
     birth_date = models.DateField(null=True, blank=True, verbose_name="Төрсөн огноо")
     birk = models.CharField(max_length=20, null=True, blank=True, verbose_name="Бирк")
-    gender= models.CharField(max_length=2, choices = GENDER_CHOICES, default='Эм')
-    state = models.CharField(max_length=10, choices = STATE_IN_CHOICES, default=STATE1)
-    picture =  models.ImageField(upload_to='livestock_images/', null=True, blank=True)
-    last_update = models.DateTimeField(auto_now=True, null=True)
+    gender= models.CharField(max_length=2, choices = GENDER_CHOICES, default='Эм', verbose_name="Хүйс")
+    state = models.CharField(max_length=10, choices = STATE_IN_CHOICES, default=STATE1, verbose_name="Төлөв")
+    picture =  models.ImageField(upload_to='livestock_images/', null=True, blank=True, verbose_name="Зураг")
+    last_update = models.DateTimeField(auto_now=True, null=True, verbose_name="Сүүлд өөрчилсөн огноо")
     
     # Өөртэй нь холбох хэсэг (Self-referential ForeignKey)
     mother = models.ForeignKey(
@@ -252,7 +252,7 @@ class Cow(models.Model):
     def __str__(self):
         return str(self.chip)
     
-    def get_analysis(self): # Энэ функц энд байх нь илүү тохиромжтой
+    def get_analysis(self): 
         logs = self.weight_logs.all()[:2]
         if logs.count() < 2:
             return "Мэдээлэл дутуу"

@@ -123,7 +123,7 @@
         </div>
     {% elif query %}
         <div class="max-w-2xl mx-auto mb-6 p-4 bg-red-50 text-red-700 rounded-lg border border-red-100 flex items-center">
-            <span>⚠️</span> <strong>{{ query }}</strong> гэсэн {% if search_type == 'chip' %}чиптэй{% else %}бирктэй{% endif %} мал олдсонгүй.
+            <span>⚠️</span> <strong>{{ query }}</strong>{% if search_type == 'chip' %} -чиптэй {% else %} -бирктэй {% endif %} мал олдсонгүй эсвэл аль хэдийн хорогдсон байна.
         </div>
     {% endif %}
     
