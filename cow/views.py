@@ -15,6 +15,8 @@ from django.utils.dateparse import parse_date
 from dateutil.relativedelta import relativedelta
 from .forms import VetMedicalForm
 from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.core.paginator import Paginator
 
 # Зөвхөн Админ, Тоо бүртгэгч, Мал зүйч нарт эрх өгөх функц
 def can_import_excel(user):
@@ -355,190 +357,214 @@ def mortality_dashboard(request):
 @login_required
 @transaction.atomic
 def add_vet_visit(request):
-    query = request.GET.get('q', '').strip()
-    search_type = request.GET.get('search_type', 'birk')
-    cow = None
-    herder = None
-    if query:
-        cow = Cow.objects.filter(chip=query).exclude(state='үхсэн').first() if search_type == 'chip' else Cow.objects.filter(birk=query).exclude(state='үхсэн').first()
+    # query = request.GET.get('q', '').strip()
+    # search_type = request.GET.get('search_type', 'birk')
+    # cow = None
+    # herder = None
+    # if query:
+    #     cow = Cow.objects.filter(chip=query).exclude(state='үхсэн').first() if search_type == 'chip' else Cow.objects.filter(birk=query).exclude(state='үхсэн').first()
 
-    # СУУРЬ ӨГӨГДӨЛ: Доор харагдах өвчтэй малын жагсаалтыг энд бэлдэнэ
-    base_queryset = Cow.objects.filter(state='хэвийн биш').select_related('herd', 'breed').order_by('-id')
-    exclude = ['no_birk', 'barren_cows', 'with_mother_in_herd', 'can_slaughter']
-    cow_filter = CowFilter(request.GET, queryset=base_queryset, exclude_fields=exclude)
-    active_sick_cows = cow_filter.qs
-    # Анхдагч форм (GET хүсэлтэд зориулж)
-    form = VetMedicalForm(initial={'cattle': cow} if cow else None)
+    # # СУУРЬ ӨГӨГДӨЛ: Доор харагдах өвчтэй малын жагсаалтыг энд бэлдэнэ
+    # base_queryset = Cow.objects.filter(state='хэвийн биш').select_related('herd', 'breed').order_by('-id')
+    # exclude = ['no_birk', 'barren_cows', 'with_mother_in_herd', 'can_slaughter']
+    # cow_filter = CowFilter(request.GET, queryset=base_queryset, exclude_fields=exclude)
+    # active_sick_cows = cow_filter.qs
+    # # Анхдагч форм (GET хүсэлтэд зориулж)
+    # form = VetMedicalForm(initial={'cattle': cow} if cow else None)
     
-    if request.method == "POST":
-        form_type = request.POST.get('form_type')
-        if form_type == 'new_visit':
-            data = request.POST.copy()
-            # Хайлтаар олдсон малын ID-г POST дата руу нэмнэ
-            if cow:
-                herder = cow.herd_id
-                data['cattle'] = cow.id
+    # if request.method == "POST":
+    #     form_type = request.POST.get('form_type')
+    #     if form_type == 'new_visit':
+    #         data = request.POST.copy()
+    #         # Хайлтаар олдсон малын ID-г POST дата руу нэмнэ
+    #         if cow:
+    #             herder = cow.herd_id
+    #             data['cattle'] = cow.id
             
-            form = VetMedicalForm(request.POST)
-            files = request.FILES.getlist('images')
+    #         form = VetMedicalForm(request.POST)
+    #         files = request.FILES.getlist('images')
             
-            if form.is_valid():
-                with transaction.atomic():
-                    record = form.save() # Энд хадгалахад дээрх сигнал ажиллаж Cow-г өөрчилнө
-                    action_type = form.cleaned_data.get('action_type')
+    #         if form.is_valid():
+    #             with transaction.atomic():
+    #                 record = form.save() # Энд хадгалахад дээрх сигнал ажиллаж Cow-г өөрчилнө
+    #                 action_type = form.cleaned_data.get('action_type')
                     
-                    if action_type == 'DEATH': 
-                        cow = record.cattle
-                        cow.state = 'үхсэн'
-                        cow.save()
+    #                 if action_type == 'DEATH': 
+    #                     cow = record.cattle
+    #                     cow.state = 'үхсэн'
+    #                     cow.save()
 
-                        # LivestockExit хүснэгтэд шинэ акт үүсгэх
-                        LivestockExit.objects.create(
-                            cow=cow,
-                            exit_type='DEATH', # Модел дээрх EXIT_TYPES-ийн утга
-                            date=date.today(),
-                            reason=record.diagnosis, # Оношийг шалтгаан болгож авах
-                            approved_by_vet=request.user, # Одоогийн нэвтэрсэн эмч
-                            witness_malchin=herder,
-                            document_no=f"ACT-{record.id}-{cow.chip if cow.chip else cow.birk}", # Дахин давтагдахгүй дугаар
-                        )
+    #                     # LivestockExit хүснэгтэд шинэ акт үүсгэх
+    #                     LivestockExit.objects.create(
+    #                         cow=cow,
+    #                         exit_type='DEATH', # Модел дээрх EXIT_TYPES-ийн утга
+    #                         date=date.today(),
+    #                         reason=record.diagnosis, # Оношийг шалтгаан болгож авах
+    #                         approved_by_vet=request.user, # Одоогийн нэвтэрсэн эмч
+    #                         witness_malchin=herder,
+    #                         document_no=f"ACT-{record.id}-{cow.chip if cow.chip else cow.birk}", # Дахин давтагдахгүй дугаар
+    #                     )
 
-                        # Нэмэлтээр: Үхсэн малын бусад нээлттэй өвчний түүхийг хааж болно
-                        HealthRecord.objects.filter(
-                            cattle=cow, 
-                            status__in=['sick', 'treating', 'quarantine']
-                        ).update(status='recovered', recovered_date=date.today())
+    #                     # Нэмэлтээр: Үхсэн малын бусад нээлттэй өвчний түүхийг хааж болно
+    #                     HealthRecord.objects.filter(
+    #                         cattle=cow, 
+    #                         status__in=['sick', 'treating', 'quarantine']
+    #                     ).update(status='recovered', recovered_date=date.today())
 
-                    images = request.FILES.getlist('images')
-                    for i, img in enumerate(files):
-                        # HTML-ээс 'caption_0', 'caption_1' гэх мэтээр ирнэ
-                        caption_text = request.POST.get(f'caption_{i}', '')
+    #                 images = request.FILES.getlist('images')
+    #                 for i, img in enumerate(files):
+    #                     # HTML-ээс 'caption_0', 'caption_1' гэх мэтээр ирнэ
+    #                     caption_text = request.POST.get(f'caption_{i}', '')
                         
-                        HealthRecordImage.objects.create(
-                            record=record, 
-                            image=img, 
-                            caption=caption_text
-                        )
+    #                     HealthRecordImage.objects.create(
+    #                         record=record, 
+    #                         image=img, 
+    #                         caption=caption_text
+    #                     )
 
-                messages.success(request, "Малын эмчийн тэмдэглэл хадгалагдлаа.")
-                return redirect('add_vet_visit')
-            else:
-                # Хэрэв мал олдсон бол формын 'cattle' талбарт default-оор онооно
-                initial_values = {'cattle': cow} if cow else {}
-                form = VetMedicalForm(initial=initial_values)
-            pass
+    #             messages.success(request, "Малын эмчийн тэмдэглэл хадгалагдлаа.")
+    #             return redirect('add_vet_visit')
+    #         else:
+    #             # Хэрэв мал олдсон бол формын 'cattle' талбарт default-оор онооно
+    #             initial_values = {'cattle': cow} if cow else {}
+    #             form = VetMedicalForm(initial=initial_values)
+    #         pass
 
-        elif form_type == 'mark_recovered': # Эдгэрэлт тэмдэглэх логик
-            record_id = request.POST.get('record_id')
-            # Тухайн нэг өвчнийг эдгэрсэн гэж тэмдэглэх логик
-            if record_id:
-                with transaction.atomic():
-                    try:
-                        record = HealthRecord.objects.get(id=record_id)
-                        cow = record.cattle
+    #     elif form_type == 'mark_recovered': # Эдгэрэлт тэмдэглэх логик
+    #         record_id = request.POST.get('record_id')
+    #         # Тухайн нэг өвчнийг эдгэрсэн гэж тэмдэглэх логик
+    #         if record_id:
+    #             with transaction.atomic():
+    #                 try:
+    #                     record = HealthRecord.objects.get(id=record_id)
+    #                     cow = record.cattle
                         
-                        # 1. Тухайн рекордыг хаах
-                        record.status = 'recovered'
-                        record.recovered_date = date.today()
-                        record.save()
+    #                     # 1. Тухайн рекордыг хаах
+    #                     record.status = 'recovered'
+    #                     record.recovered_date = date.today()
+    #                     record.save()
                         
-                        # 2. ШАЛГАЛТ: Өөр хаагдаагүй өвчин үлдсэн үү?
-                        has_active = HealthRecord.objects.filter(
-                            cattle=cow,
-                            status__in=['sick', 'treating', 'quarantine']
-                        ).exists()
+    #                     # 2. ШАЛГАЛТ: Өөр хаагдаагүй өвчин үлдсэн үү?
+    #                     has_active = HealthRecord.objects.filter(
+    #                         cattle=cow,
+    #                         status__in=['sick', 'treating', 'quarantine']
+    #                     ).exists()
                         
-                        if not has_active:
-                            # Бүх өвчин эдгэрсэн бол малыг 'хэвийн' болгоно
-                            cow.state = 'хэвийн'
-                            cow.save()
-                            messages.success(request, f"{cow.chip} - Бүх өвчин эдгэрч, мал 'Хэвийн' төлөвт шилжлээ.")
-                        else:
-                            messages.info(request, f"{cow.chip} - Нэг өвчин хаагдлаа. Өөр идэвхтэй өвчин үлдсэн тул хяналтад хэвээр байна.")
+    #                     if not has_active:
+    #                         # Бүх өвчин эдгэрсэн бол малыг 'хэвийн' болгоно
+    #                         cow.state = 'хэвийн'
+    #                         cow.save()
+    #                         messages.success(request, f"{cow.chip} - Бүх өвчин эдгэрч, мал 'Хэвийн' төлөвт шилжлээ.")
+    #                     else:
+    #                         messages.info(request, f"{cow.chip} - Нэг өвчин хаагдлаа. Өөр идэвхтэй өвчин үлдсэн тул хяналтад хэвээр байна.")
                             
-                    except HealthRecord.DoesNotExist:
-                        messages.error(request, "Алдаа: Рекорд олдсонгүй.")
-            pass
+    #                 except HealthRecord.DoesNotExist:
+    #                     messages.error(request, "Алдаа: Рекорд олдсонгүй.")
+    #         pass
+
+    # context = {
+    #             'form': form,
+    #             'cow': cow,
+    #             'query': query,
+    #             'search_type': search_type,
+    #             'cows': active_sick_cows, # Доор харагдах жагсаалт
+    #             'filter': cow_filter,     # Шүүлтүүр
+    #         }    
+    # return render(request, 'vet_visit.html', context)
+    # 1. Шүүлтүүрийн хэсэг: Одоо 'хэвийн' болон 'хэвийн биш' бүх малыг харуулна
+    base_queryset = Cow.objects.filter(state__in=['хэвийн', 'хэвийн биш']).select_related('herd', 'breed')
+    cow_filter = CowFilter(request.GET, queryset=base_queryset)
+
+    # 50-иар хуудаслах
+    paginator = Paginator(cow_filter.qs, 50)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    form = VetMedicalForm()
+    print("Method:", request.method) # Энд POST гэж гарч байна уу?
+    if request.method == "POST":
+        form = VetMedicalForm(request.POST)
+        # JavaScript-ээс Hidden input-ээр ирж буй ID-нуудыг авах
+        selected_ids = request.POST.getlist('selected_ids')
+
+        if form.is_valid():
+            if not selected_ids:
+                messages.error(request, "Нэг ч мал сонгоогүй байна!")
+            else:
+                try:
+                    with transaction.atomic():
+                        # Формын цэвэрлэсэн өгөгдлийг авах
+                        data = form.cleaned_data
+                        
+                        for cow_id in selected_ids:
+                            cow = Cow.objects.get(id=cow_id)
+                            # Шинэ HealthRecord үүсгэх
+                            record = HealthRecord.objects.create(
+                                cattle=cow,
+                                diagnosis=data.get('diagnosis'),
+                                symptoms=data.get('symptoms'),
+                                treatment=data.get('treatment'),
+                                vet_notes=data.get('vet_notes'),
+                                discovered_date=data.get('discovered_date') or date.today(),
+                                status='sick' if data.get('action_type') == 'SICK' else 'recovered'
+                            )
+
+                            # Малын төлөв шинэчлэх
+                            if data.get('action_type') == 'DEATH':
+                                cow.state = 'үхсэн'
+                                cow.save()
+                                # Хорогдлын акт
+                                LivestockExit.objects.create(
+                                    cow=cow,
+                                    exit_type='DEATH',
+                                    date=record.discovered_date,
+                                    reason=data.get('diagnosis'),
+                                    approved_by_vet=request.user,
+                                    document_no=f"ACT-{record.id}-{cow.id}"
+                                )
+                            elif data.get('action_type') == 'SICK':
+                                cow.state = 'хэвийн биш'
+                                cow.save()
+
+                    messages.success(request, f"Нийт {len(selected_ids)} малын бүртгэл хадгалагдлаа.")
+                    return redirect('add_vet_visit')
+                except Exception as e:
+                    messages.error(request, f"Алдаа гарлаа: {str(e)}")
+        else:
+            # Алдааг консол дээр харах (Debug хийхэд тустай)
+            print(form.errors) 
+            messages.error(request, "Формын мэдээлэл алдаатай байна.")
 
     context = {
-                'form': form,
-                'cow': cow,
-                'query': query,
-                'search_type': search_type,
-                'cows': active_sick_cows, # Доор харагдах жагсаалт
-                'filter': cow_filter,     # Шүүлтүүр
-            }    
+        'form': form,
+        'cows': page_obj,
+        'filter': cow_filter,
+        'today_records': HealthRecord.objects.filter(discovered_date=date.today()) # AJAX хүснэгтэд зориулав
+    }
     return render(request, 'vet_visit.html', context)
 
 
-# def bulk_recover_cows(request):
-#     # 1. Зөвхөн өвчтэй (хэвийн биш) малуудыг суурь queryset болгоно
-#     base_queryset = Cow.objects.filter(state='хэвийн биш').select_related('herd', 'breed')
-    
-#     # 2. Шүүлтүүр ажиллуулах
-#     cow_filter = CowFilter(request.GET, queryset=base_queryset)
-#     cows = cow_filter.qs
 
-#     if request.method == 'POST':
-#         record_id = request.POST.get('record_id')
-#         # Тухайн нэг өвчнийг эдгэрсэн гэж тэмдэглэх логик
-#         if record_id:
-#             with transaction.atomic():
-#                 try:
-#                     record = HealthRecord.objects.get(id=record_id)
-#                     cow = record.cattle
-                    
-#                     # 1. Тухайн рекордыг хаах
-#                     record.status = 'recovered'
-#                     record.recovered_date = date.today()
-#                     record.save()
-                    
-#                     # 2. ШАЛГАЛТ: Өөр хаагдаагүй өвчин үлдсэн үү?
-#                     has_active = HealthRecord.objects.filter(
-#                         cattle=cow,
-#                         status__in=['sick', 'treating', 'quarantine']
-#                     ).exists()
-                    
-#                     if not has_active:
-#                         # Бүх өвчин эдгэрсэн бол малыг 'хэвийн' болгоно
-#                         cow.state = 'хэвийн'
-#                         cow.save()
-#                         messages.success(request, f"{cow.chip} - Бүх өвчин эдгэрч, мал 'Хэвийн' төлөвт шилжлээ.")
-#                     else:
-#                         messages.info(request, f"{cow.chip} - Нэг өвчин хаагдлаа. Өөр идэвхтэй өвчин үлдсэн тул хяналтад хэвээр байна.")
-                        
-#                 except HealthRecord.DoesNotExist:
-#                     messages.error(request, "Алдаа: Рекорд олдсонгүй.")
-            
-#             return redirect(request.get_full_path())
+@login_required
+def upload_quick_image(request):
+    if request.method == 'POST' and request.FILES.get('image'):
+        record_id = request.POST.get('record_id')
+        image_file = request.FILES.get('image')
         
-#         # # Чеклэгдсэн малуудын ID-г жагсаалтаар авах
-#         # selected_ids = request.POST.getlist('selected_cows')
-#         # if selected_ids:
-#         #     # Сонгогдсон малуудыг баазаас авах
-#         #     selected_cows = Cow.objects.filter(id__in=selected_ids)
+        try:
+            record = HealthRecord.objects.get(id=record_id)
+            # Шинэ зураг үүсгэж хадгалах
+            new_img = HealthRecordImage.objects.create(
+                record=record,
+                image=image_file,
+                caption="Шуурхай зураг"
+            )
+            return JsonResponse({
+                'success': True, 
+                'image_url': new_img.image.url,
+                'record_id': record_id
+            })
+        except HealthRecord.DoesNotExist:
+            return JsonResponse({'success': False, 'error': 'Рекорд олдсонгүй'})
             
-#         #     for cow in selected_cows:
-#         #         # А. Малын төлөвийг 'хэвийн' болгох
-#         #         cow.state = 'хэвийн'
-#         #         cow.save()
-                
-#         #         # Б. Тухайн малын бүх идэвхтэй өвчний түүхийг 'recovered' болгож хаах
-#         #         HealthRecord.objects.filter(
-#         #             cattle=cow, 
-#         #             status__in=['sick', 'treating', 'quarantine']
-#         #         ).update(
-#         #             status='recovered',
-#         #             recovered_date=date.today()
-#         #         )
-            
-#         #     messages.success(request, f"Нийт {len(selected_ids)} мал амжилттай эдгэрсэн гэж бүртгэгдлээ.")
-#         # else:
-#         #     messages.warning(request, "Та эрүүл болгох малаа сонгоно уу.")
-            
-#         # return redirect(request.get_full_path())
-
-#     return render(request, 'vet_visit.html', {
-#         'filter': cow_filter,
-#         'cows': cows,
-#     })
+    return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})

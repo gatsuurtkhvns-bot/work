@@ -327,7 +327,6 @@ class HealthRecord(models.Model):
     recovered_date = models.DateField(null=True, blank=True, verbose_name="Эдгэрсэн огноо")
     
     vet_notes = models.TextField(verbose_name="Эмчийн тэмдэглэл", blank=True)
-    image = models.ImageField(upload_to='health_records/%Y/%m/%d/', null=True, blank=True)
 
     class Meta:
         verbose_name = "Эрүүл мэндийн бүртгэл"
@@ -344,7 +343,7 @@ def get_upload_path(instance, filename):
     return os.path.join('health_records', f'cow_{cow_id}', f'record_{record_id}', filename) 
 
 class HealthRecordImage(models.Model):
-    record = models.ForeignKey(HealthRecord, related_name='images', on_delete=models.CASCADE)
+    record = models.ForeignKey(HealthRecord, related_name='health_images', on_delete=models.CASCADE)
     image = models.ImageField(upload_to=get_upload_path) 
     caption = models.CharField(max_length=255, null=True, blank=True, verbose_name="Зургийн тайлбар")
     
@@ -404,6 +403,18 @@ class LivestockExit(models.Model):
         self.cow.state = 'үхсэн'
         self.cow.save()
         super().save(*args, **kwargs)    
+
+def get_img_upload_path(instance, filename):
+    # instance нь HealthRecordImage-ийн объект байна
+    cow_id = instance.record.cattle.id
+    record_id = instance.record.id
+    # Зам: exits/cow_12/record_45/image_name.jpg
+    return os.path.join('exits', f'cow_{cow_id}', f'record_{record_id}', filename) 
+
+class LivestockExitImage(models.Model):
+    record = models.ForeignKey(HealthRecord, related_name='exit_images', on_delete=models.CASCADE)
+    image = models.ImageField(upload_to=get_img_upload_path) 
+    caption = models.CharField(max_length=255, null=True, blank=True, verbose_name="Зургийн тайлбар")
 
 # Шинэ Тугаллалтын хүснэгт
 class CalvingRecord(models.Model):

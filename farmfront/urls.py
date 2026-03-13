@@ -37,7 +37,7 @@ urlpatterns = [
     path('bulk_edit_cows/', cowview.bulk_edit_cows, name='bulk_edit_cows'),
     path('mortality_dashboard/', cowview.mortality_dashboard, name='mortality_dashboard'),
     path('add_vet/', cowview.add_vet_visit, name='add_vet_visit'),
-    # path('bulk-recover/', cowview.bulk_recover_cows, name='bulk_recover_cows'),
+    path('add_vet/', cowview.upload_quick_image, name='upload_quick_image'),
     path('', include('cow.urls')),
     path('', cowview.dashboard_view, name='dashboard'), # Нүүр хуудас
 ] 
