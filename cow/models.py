@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
@@ -9,15 +9,9 @@ import uuid
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 import os
+from datetime import date
 
 class Users(AbstractUser): # AbstractUser-аас удамшуулна
-    groups = models.ManyToManyField(
-        'auth.Group',
-        related_name='cow_user_set', # Энэ нэрийг өөрчилж байна
-        blank=True,
-        help_text='The groups this user belongs to.',
-        verbose_name='хэрэглэгчийн бүлэг',
-    )
     user_permissions = models.ManyToManyField(
         'auth.Permission',
         related_name='cow_user_permissions_set', # Энэ нэрийг өөрчилж байна
@@ -314,6 +308,7 @@ class HealthRecord(models.Model):
         ('treating', 'Эмчилгээ хийгдэж буй'),
         ('recovered', 'Эдгэрсэн'),
         ('quarantine', 'Тусгаарласан'),
+        ('died', 'Үхсэн'),
     ]
 
     cattle = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='health_history')
@@ -424,23 +419,72 @@ class CalvingRecord(models.Model):
     calving_date = models.DateField()
     status = models.CharField(choices=[('success', 'Амжилттай'), ('miscarriage', 'Хээл хаясан')])
 
+# @receiver(post_save, sender=HealthRecord)
+# def update_cow_state(sender, instance, **kwargs):
+#     cow = instance.cattle
+    
+#     # 1. Хэрэв өвчний тэмдэглэл Эдгэрсэн (recovered) болсон бол
+#     if instance.status == 'recovered':
+#         # Өөр идэвхтэй өвчлөл байгаа эсэхийг шалгана
+#         active_illness = HealthRecord.objects.filter(
+#             cattle=cow, 
+#             status__in=['sick', 'treating', 'quarantine', 'died']
+#         ).exists()
+        
+#         if not active_illness:
+#             cow.state = 'хэвийн'
+#             cow.save()
+            
+#     # 2. Хэрэв шинээр өвчтэй эсвэл эмчилгээтэй гэж бүртгэгдсэн бол
+#     elif instance.status in ['sick', 'treating', 'quarantine']:
+#         if cow.state != 'хэвийн биш':
+#             cow.state = 'хэвийн биш'
+#             cow.save()
+
 @receiver(post_save, sender=HealthRecord)
-def update_cow_state(sender, instance, **kwargs):
+def handle_cow_death_and_status(sender, instance, **kwargs):
     cow = instance.cattle
     
-    # 1. Хэрэв өвчний тэмдэглэл Эдгэрсэн (recovered) болсон бол
-    if instance.status == 'recovered':
+    # 1. Хэрэв мал ҮХСЭН (died) гэж бүртгэгдсэн бол
+    if instance.status == 'died':
+        with transaction.atomic():
+            # Малын үндсэн төлөвийг 'үхсэн' болгох
+            if cow.state != 'үхсэн':
+                cow.state = 'үхсэн'
+                cow.save()
+            
+            # Тухайн малтай холбоотой БУСАД бүх идэвхтэй өвчний түүхийг 'died' болгож хаах
+            # Ингэснээр 'Өнөөдрийн бүртгэл' хүснэгтээс автоматаар алга болно
+            HealthRecord.objects.filter(
+                cattle=cow, 
+                status__in=['sick', 'treating', 'quarantine']
+            ).exclude(id=instance.id).update(status='died')
+
+            # LivestockExit (Хорогдлын акт) хүснэгтэд бичилт байгаа эсэхийг шалгаад байхгүй бол нэмэх
+            exit_exists = LivestockExit.objects.filter(cattle=cow).exists()
+            if not exit_exists:
+                LivestockExit.objects.create(
+                    cattle=cow,
+                    exit_type='dead', # Таны моделын 'dead' эсвэл 'үхсэн' гэсэн choice-той тааруулах
+                    reason=f"Өвчний улмаас хорогдсон: {instance.diagnosis}",
+                    date=instance.discovered_date or date.today(),
+                    witness_malchin=f"Эмчилгээний тэмдэглэл (ID: {instance.id})-аас автоматаар үүсгэв."
+                )
+
+    # 2. Хэрэв өвчний тэмдэглэл Эдгэрсэн (recovered) болсон бол
+    elif instance.status == 'recovered':
         # Өөр идэвхтэй өвчлөл байгаа эсэхийг шалгана
         active_illness = HealthRecord.objects.filter(
             cattle=cow, 
             status__in=['sick', 'treating', 'quarantine']
         ).exists()
         
-        if not active_illness:
+        # Хэрэв өөр өвчин байхгүй бол мал 'хэвийн' төлөвт шилжинэ
+        if not active_illness and cow.state != 'хэвийн':
             cow.state = 'хэвийн'
             cow.save()
             
-    # 2. Хэрэв шинээр өвчтэй эсвэл эмчилгээтэй гэж бүртгэгдсэн бол
+    # 3. Хэрэв шинээр өвчтэй эсвэл эмчилгээтэй гэж бүртгэгдсэн бол
     elif instance.status in ['sick', 'treating', 'quarantine']:
         if cow.state != 'хэвийн биш':
             cow.state = 'хэвийн биш'

@@ -1,10 +1,11 @@
 import openpyxl
 import pandas as pd
 import json
+import os
 from django.db import transaction
 from django.contrib import messages
 from .models import Cow, Breed, Color, Herd, LivestockExit, Insemination, WeightLog, HerdMovement, HealthRecord, HealthRecordImage
-from django.shortcuts import redirect, render
+from django.shortcuts import redirect, render, get_object_or_404
 from django.http import HttpResponse
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db.models import Count, OuterRef, Subquery, Exists
@@ -17,6 +18,8 @@ from .forms import VetMedicalForm
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.core.paginator import Paginator
+from datetime import date, timedelta
+from django.utils import timezone
 
 # Зөвхөн Админ, Тоо бүртгэгч, Мал зүйч нарт эрх өгөх функц
 def can_import_excel(user):
@@ -357,21 +360,6 @@ def mortality_dashboard(request):
 @login_required
 @transaction.atomic
 def add_vet_visit(request):
-    # query = request.GET.get('q', '').strip()
-    # search_type = request.GET.get('search_type', 'birk')
-    # cow = None
-    # herder = None
-    # if query:
-    #     cow = Cow.objects.filter(chip=query).exclude(state='үхсэн').first() if search_type == 'chip' else Cow.objects.filter(birk=query).exclude(state='үхсэн').first()
-
-    # # СУУРЬ ӨГӨГДӨЛ: Доор харагдах өвчтэй малын жагсаалтыг энд бэлдэнэ
-    # base_queryset = Cow.objects.filter(state='хэвийн биш').select_related('herd', 'breed').order_by('-id')
-    # exclude = ['no_birk', 'barren_cows', 'with_mother_in_herd', 'can_slaughter']
-    # cow_filter = CowFilter(request.GET, queryset=base_queryset, exclude_fields=exclude)
-    # active_sick_cows = cow_filter.qs
-    # # Анхдагч форм (GET хүсэлтэд зориулж)
-    # form = VetMedicalForm(initial={'cattle': cow} if cow else None)
-    
     # if request.method == "POST":
     #     form_type = request.POST.get('form_type')
     #     if form_type == 'new_visit':
@@ -462,15 +450,6 @@ def add_vet_visit(request):
     #                     messages.error(request, "Алдаа: Рекорд олдсонгүй.")
     #         pass
 
-    # context = {
-    #             'form': form,
-    #             'cow': cow,
-    #             'query': query,
-    #             'search_type': search_type,
-    #             'cows': active_sick_cows, # Доор харагдах жагсаалт
-    #             'filter': cow_filter,     # Шүүлтүүр
-    #         }    
-    # return render(request, 'vet_visit.html', context)
     # 1. Шүүлтүүрийн хэсэг: Одоо 'хэвийн' болон 'хэвийн биш' бүх малыг харуулна
     base_queryset = Cow.objects.filter(state__in=['хэвийн', 'хэвийн биш']).select_related('herd', 'breed')
     cow_filter = CowFilter(request.GET, queryset=base_queryset)
@@ -481,7 +460,6 @@ def add_vet_visit(request):
     page_obj = paginator.get_page(page_number)
 
     form = VetMedicalForm()
-    print("Method:", request.method) # Энд POST гэж гарч байна уу?
     if request.method == "POST":
         form = VetMedicalForm(request.POST)
         # JavaScript-ээс Hidden input-ээр ирж буй ID-нуудыг авах
@@ -534,37 +512,94 @@ def add_vet_visit(request):
             # Алдааг консол дээр харах (Debug хийхэд тустай)
             print(form.errors) 
             messages.error(request, "Формын мэдээлэл алдаатай байна.")
-
+            
+    today = timezone.now().date()
+    last_month = today - timedelta(days=30)
+    # image_records = HealthRecord.objects.filter(discovered_date__gte=last_month).prefetch_related('images').order_by('-discovered_date') # 'images' гэдэг нь related_name юм
     context = {
         'form': form,
         'cows': page_obj,
         'filter': cow_filter,
-        'today_records': HealthRecord.objects.filter(discovered_date=date.today()) # AJAX хүснэгтэд зориулав
+        'today_records': HealthRecord.objects.filter(discovered_date__gte=last_month).prefetch_related('health_images') # AJAX хүснэгтэд зориулав
     }
     return render(request, 'vet_visit.html', context)
-
 
 
 @login_required
 def upload_quick_image(request):
     if request.method == 'POST' and request.FILES.get('image'):
         record_id = request.POST.get('record_id')
+        caption = request.POST.get('caption', 'Тайлбаргүй') # <--- Тайлбарыг авах
         image_file = request.FILES.get('image')
         
         try:
             record = HealthRecord.objects.get(id=record_id)
-            # Шинэ зураг үүсгэж хадгалах
             new_img = HealthRecordImage.objects.create(
                 record=record,
                 image=image_file,
-                caption="Шуурхай зураг"
+                caption=caption # <--- Хадгалах
             )
+            # ... JsonResponse буцаах
             return JsonResponse({
                 'success': True, 
                 'image_url': new_img.image.url,
-                'record_id': record_id
+                'record_id': record_id,
+                'image_id': new_img.id,
+                'caption': new_img.caption,
             })
         except HealthRecord.DoesNotExist:
             return JsonResponse({'success': False, 'error': 'Рекорд олдсонгүй'})
             
     return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
+
+def update_image_caption(request, img_id):
+    if request.method == 'POST':
+        image = get_object_or_404(HealthRecordImage, id=img_id)
+        new_caption = request.POST.get('caption', '')
+        image.caption = new_caption
+        image.save()
+        return JsonResponse({'success': True, 'caption': new_caption})
+    return JsonResponse({'success': False})
+
+def delete_health_image(request, img_id):
+    if request.method == 'POST':
+        image = get_object_or_404(HealthRecordImage, id=img_id)
+        # Файлыг хавтаснаас нь устгах
+        if image.image and os.path.isfile(image.image.path):
+            os.remove(image.image.path)
+            
+        image.delete() # Өгөгдлийн сангаас устгах
+        return JsonResponse({'success': True})
+    return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
+
+@login_required
+def update_record_status(request):
+    if request.method == 'POST':
+        record_id = request.POST.get('record_id')
+        new_status = request.POST.get('status') # 'sick', 'recovered', 'died'
+        
+        try:
+            with transaction.atomic():
+                record = HealthRecord.objects.get(id=record_id)
+                cow = record.cattle
+                
+                # 1. Рекордын төлөв шинэчлэх
+                record.status = new_status
+                if new_status == 'recovered':
+                    record.recovered_date = date.today()
+                record.save()
+                
+                # 2. Малын үндсэн төлөвийг (state) шинэчлэх
+                if new_status == 'died':
+                    cow.state = 'үхсэн'
+                    # Хорогдлын акт байхгүй бол нэмж үүсгэж болно (LivestockExit)
+                elif new_status == 'recovered':
+                    cow.state = 'хэвийн'
+                elif new_status == 'sick':
+                    cow.state = 'хэвийн биш'
+                
+                cow.save()
+                return JsonResponse({'success': True})
+        except Exception as e:
+            return JsonResponse({'success': False, 'error': str(e)})
+    return JsonResponse({'success': False, 'error': 'Invalid request'})

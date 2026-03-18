@@ -62,9 +62,8 @@
                                             <input type="checkbox" id="selectAll" class="w-5 h-5 text-blue-600 rounded cursor-pointer">
                                         </th>
                                         <th class="px-3 py-1 text-left text-xs font-bold uppercase">Бирк / Чип</th>
-                                        <th class="px-3 py-1 text-left text-xs font-bold uppercase">Бирк / Чип</th>
                                         <th class="px-3 py-1 text-left text-xs font-bold uppercase">Сүрэг / Төлөв</th>
-                                        <th class="px-3 py-1 text-left text-xs font-bold uppercase">Нас</th>
+                                        <th class="px-3 py-1 text-left text-xs font-bold uppercase"> Хүйс / Нас / Үүлдэр</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-200">
@@ -79,7 +78,11 @@
                                                 {{ cow.state|upper }}
                                             </span>
                                         </td>
-                                        <td class="px-6 py-4 text-sm">{{ cow.age_display }}</td>
+                                        <td class="px-6 py-4 text-sm">{{ cow.gender }} / {{ cow.age_display }} <br> 
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] ">
+                                                 {{ cow.breed|upper }}
+                                            </span>
+                                        </td>
                                     </tr>
                                     {% endfor %}
                                 </tbody>
@@ -165,6 +168,31 @@
                 </h3>
                 <span class="text-xs text-gray-300">Нийт: {{ today_records.count }}</span>
             </div>
+            
+            <div id="image-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-black bg-opacity-50 backdrop-blur-sm">
+                <div class="flex items-center justify-center min-h-screen p-4">
+                    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden">
+                        <div class="bg-blue-600 p-6 text-white flex justify-between items-center">
+                            <h3 class="text-xl font-black uppercase tracking-wider">
+                                <i class="fa-solid fa-images mr-2"></i> Зураг ба Тайлбар оруулах
+                            </h3>
+                            <button onclick="closeImageModal()" class="hover:rotate-90 transition-transform">
+                                <i class="fa-solid fa-xmark text-2xl"></i>
+                            </button>
+                        </div>
+
+                        <div id="modal-image-list" class="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
+                            </div>
+
+                        <div class="p-6 bg-gray-50 border-t flex justify-end space-x-3">
+                            <button onclick="closeImageModal()" class="px-6 py-2 text-gray-500 font-bold hover:bg-gray-200 rounded-xl">Болих</button>
+                            <button id="final-upload-btn" class="px-8 py-2 bg-blue-600 text-white font-black rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all">
+                                БҮГДИЙГ ХАДГАЛАХ
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-200">
@@ -172,7 +200,8 @@
                         <tr>
                             <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Мал (Бирк)</th>
                             <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Онош</th>
-                            <th class="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase">Зургууд</th>
+                            <th class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase">Зургууд</th>
+                            <th class="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase">Зураг нэмэх</th>
                             <th class="px-6 py-3 text-right text-xs font-bold text-gray-500 uppercase">Үйлдэл</th>
                         </tr>
                     </thead>
@@ -185,13 +214,25 @@
                             <td class="px-6 py-4 text-sm text-gray-600">
                                 {{ record.diagnosis }}
                             </td>
-                            <td class="px-6 py-4">
-                                <div id="img-container-{{ record.id }}" class="flex justify-center -space-x-2 overflow-hidden">
-                                    {% for img in record.images.all %}
-                                        <img src="{{ img.image.url }}" class="inline-block h-10 w-10 rounded-full ring-2 ring-white object-cover shadow-sm">
-                                    {% empty %}
-                                        <span class="text-[10px] text-red-400 italic">Зураггүй</span>
-                                    {% endfor %}
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div id="img-container-{{ record.id }}" class="flex -space-x-2 overflow-hidden p-1">
+                                    {% if record.health_images.all %}
+                                        {% for img in record.health_images.all %}
+                                            <div class="relative group" id="img-wrapper-{{ img.id }}">
+                                                <img src="{{ img.image.url }}" 
+                                                    title="{{ img.caption }}"
+                                                    class="inline-block h-10 w-10 rounded-full ring-2 ring-white object-cover shadow-sm transition-transform group-hover:scale-110 cursor-pointer"
+                                                    onclick="showImageDetail('{{ img.image.url }}', '{{ img.caption|escapejs }}', '{{ img.id }}')">
+                                                
+                                                <button onclick="deleteImage('{{ img.id }}')" 
+                                                        class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[10px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <i class="fa-solid fa-xmark"></i>
+                                                </button>
+                                            </div>
+                                        {% endfor %}
+                                    {% else %}
+                                        <span class="text-gray-400 text-xs italic">Зураггүй</span>
+                                    {% endif %}
                                 </div>
                             </td>
                             <td class="px-6 py-4 text-right whitespace-nowrap">
@@ -199,9 +240,23 @@
                                     <span class="bg-blue-50 text-blue-600 px-4 py-2 rounded-xl text-xs font-bold hover:bg-blue-600 hover:text-white transition-all shadow-sm border border-blue-100">
                                         <i class="fa-solid fa-plus mr-1"></i> Зураг нэмэх
                                     </span>
-                                    <input type="file" class="hidden" accept="image/*" 
+                                    <input type="file" class="hidden" accept="image/*" multiple 
                                         onchange="handleQuickUpload(this, '{{ record.id }}')">
                                 </label>
+                            </td>
+                            
+                            <td class="px-6 py-4 text-center">
+                                <select onchange="updateRecordStatus('{{ record.id }}', this.value)" 
+                                        id="status-select-{{ record.id }}"
+                                        class="text-[10px] font-bold rounded-lg border-gray-200 focus:ring-blue-500 p-1 
+                                        {% if record.status == 'recovered' %}bg-green-50 text-green-700 border-green-200
+                                        {% elif record.status == 'died' %}bg-red-50 text-red-700 border-red-200
+                                        {% else %}bg-orange-50 text-orange-700 border-orange-200{% endif %}">
+                                    <option value="sick" {% if record.status == 'sick' %}selected{% endif %}>🕒 ЭМЧИЛГЭЭТЭЙ</option>
+                                    <option value="recovered" {% if record.status == 'recovered' %}selected{% endif %}>✅ ЭМЧЛЭГДСЭН</option>
+                                    <option value="quarantine" {% if record.status == 'quarantine' %}selected{% endif %}>❌ ТУСГААРЛАСАН</option>
+                                    <option value="died" {% if record.status == 'died' %}selected{% endif %}>❌ ХОРОГДСОН</option>
+                                </select>
                             </td>
                         </tr>
                         {% endfor %}
@@ -210,64 +265,228 @@
             </div>
         </div>
     </div>
-    <script>
-        function handleQuickUpload(input, recordId) {
-        const file = input.files[0];
-        if (!file) return;
 
-        // Илгээх өгөгдөл бэлдэх
-        const formData = new FormData();
-        formData.append('image', file);
-        formData.append('record_id', recordId);
-        formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
-
-        // UI Feedback: Товчлуурыг түр идэвхгүй болгох
-        const labelSpan = input.previousElementSibling;
-        const originalContent = labelSpan.innerHTML;
-        labelSpan.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Уншиж байна...';
-        labelSpan.classList.add('opacity-50', 'pointer-events-none');
-
-        fetch('/cow/upload-quick-image/', { // Таны urls.py дээрх зам
-            method: 'POST',
-            body: formData,
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest'
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                const container = document.getElementById(`img-container-${recordId}`);
-                const newImg = `<img src="${data.image_url}" class="inline-block h-10 w-10 rounded-full ring-2 ring-white object-cover shadow-sm animate-pulse">`;
-                
-                // Хэрэв "Зураггүй" гэсэн бичиг байвал солих, үгүй бол нэмэх
-                if (container.querySelector('span')) {
-                    container.innerHTML = newImg;
-                } else {
-                    container.insertAdjacentHTML('beforeend', newImg);
-                }
-
-                labelSpan.innerHTML = '<i class="fa-solid fa-check"></i> Амжилттай';
-                labelSpan.className = "bg-green-100 text-green-600 px-4 py-2 rounded-xl text-xs font-bold transition-all border border-green-200";
+    <!-- <script>
+        function updateUIAfterUpload(recordId, imageUrl, imageId, caption) {
+            const container = document.getElementById(`img-container-${recordId}`);
+            const safeCaption = caption ? caption.replace(/'/g, "\\'") : '';
+            
+            const newImgHtml = `
+                <div class="relative group" id="img-wrapper-${imageId}">
+                    <img src="${imageUrl}" 
+                        class="inline-block h-10 w-10 rounded-full ring-2 ring-white object-cover shadow-sm transition-transform group-hover:scale-110 cursor-pointer"
+                        onclick="onclick="showImageDetail('${imageUrl}', '${safeCaption}', '${imageId}')"">
+                    
+                    <button onclick="deleteImage('${imageId}')" 
+                            class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[10px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            `;
+            
+            const placeholder = container.querySelector('span.italic');
+            if (placeholder) {
+                container.innerHTML = newImgHtml;
             } else {
-                alert("Алдаа: " + data.error);
-                labelSpan.innerHTML = originalContent;
-                labelSpan.classList.remove('opacity-50', 'pointer-events-none');
+                container.insertAdjacentHTML('beforeend', newImgHtml);
             }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert("Сервертэй холбогдоход алдаа гарлаа.");
-            labelSpan.innerHTML = originalContent;
-        });
-    }
-    </script>
+        }
+    </script> -->
+
     <script>
-        // 1. Санах ойноос өмнө нь сонгосон ID-нуудыг унших
+        let currentFiles = []; 
+        let activeRecordId = null;
         let selectedCowIds = JSON.parse(localStorage.getItem('selectedCowIds')) || [];
 
+        // --- ЗУРАГ УДИРДАХ ХЭСЭГ ---
+
+        function handleQuickUpload(input, recordId) {
+            const files = Array.from(input.files);
+            if (files.length === 0) return;
+
+            activeRecordId = recordId;
+            currentFiles = files;
+            
+            const modalList = document.getElementById('modal-image-list');
+            modalList.innerHTML = ''; 
+
+            files.forEach((file, index) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const html = `
+                        <div class="flex items-center space-x-4 bg-gray-50 p-4 rounded-2xl border border-gray-100">
+                            <img src="${e.target.result}" class="w-20 h-20 object-cover rounded-xl shadow-md">
+                            <div class="flex-1">
+                                <label class="block text-xs font-bold text-gray-400 mb-1 uppercase">Зургийн тайлбар #${index + 1}</label>
+                                <input type="text" id="caption-${index}" 
+                                    class="w-full rounded-xl border-gray-200 focus:ring-blue-500 focus:border-blue-500 py-2 text-sm" 
+                                    placeholder="Тайбараа бичнэ үү...">
+                            </div>
+                        </div>
+                    `;
+                    modalList.insertAdjacentHTML('beforeend', html);
+                };
+                reader.readAsDataURL(file);
+            });
+
+            document.getElementById('image-modal').classList.remove('hidden');
+            input.value = ''; 
+        }
+
+        function closeImageModal() {
+            document.getElementById('image-modal').classList.add('hidden');
+            currentFiles = [];
+        }
+
+        document.getElementById('final-upload-btn').onclick = async function() {
+            const btn = this;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ХАДГАЛЖ БАЙНА...';
+
+            for (let i = 0; i < currentFiles.length; i++) {
+                const formData = new FormData();
+                const captionValue = document.getElementById(`caption-${i}`).value;
+                
+                formData.append('image', currentFiles[i]);
+                formData.append('record_id', activeRecordId);
+                formData.append('caption', captionValue);
+                formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+                try {
+                    const response = await fetch("{% url 'upload_quick_image' %}", {
+                        method: 'POST',
+                        body: formData,
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    const data = await response.json();
+
+                    if (data.success) {
+                        updateUIAfterUpload(activeRecordId, data.image_url, data.image_id, data.caption);
+                    }
+                } catch (error) {
+                    console.error('Upload error:', error);
+                }
+            }
+
+            btn.disabled = false;
+            btn.innerHTML = 'БҮГДИЙГ ХАДГАЛАХ';
+            closeImageModal();
+        };
+
+        function updateUIAfterUpload(recordId, imageUrl, imageId, caption) {
+            const container = document.getElementById(`img-container-${recordId}`);
+            const safeCaption = caption ? caption.replace(/'/g, "\\'") : '';
+            
+            const newImgHtml = `
+                <div class="relative group" id="img-wrapper-${imageId}">
+                    <img src="${imageUrl}" 
+                        title="${safeCaption}"
+                        class="inline-block h-10 w-10 rounded-full ring-2 ring-white object-cover shadow-sm transition-transform group-hover:scale-110 cursor-pointer"
+                        onclick="showImageDetail('${imageUrl}', '${safeCaption}', '${imageId}')">
+                    
+                    <button onclick="deleteImage('${imageId}')" 
+                            class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[10px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            `;
+            
+            const placeholder = container.querySelector('span.italic');
+            if (placeholder) {
+                container.innerHTML = newImgHtml;
+            } else {
+                container.insertAdjacentHTML('beforeend', newImgHtml);
+            }
+        }
+
+        function deleteImage(imgId) {
+            if (!confirm('Энэ зургийг устгах уу?')) return;
+
+            fetch(`/delete-image/${imgId}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const el = document.getElementById(`img-wrapper-${imgId}`);
+                    if (el) el.remove();
+                }
+            });
+        }
+
+        function showImageDetail(url, caption, imgId) {
+            const modal = document.createElement('div');
+            modal.id = "detail-modal";
+            modal.className = "fixed inset-0 z-[60] flex items-center justify-center bg-black bg-opacity-90 p-4";
+            
+            modal.innerHTML = `
+                <div class="max-w-full max-h-full flex flex-col items-center">
+                    <img src="${url}" class="max-w-full max-h-[70vh] rounded-lg shadow-2xl">
+                    <div class="mt-4 bg-white p-6 rounded-2xl w-full max-w-sm">
+                        <label class="block text-xs font-bold text-gray-400 mb-2 uppercase text-center">Тайлбар засах</label>
+                        <textarea id="edit-caption-input" 
+                                class="w-full rounded-xl border-gray-200 focus:ring-blue-500 focus:border-blue-500 py-2 text-sm text-gray-900" 
+                                rows="3">${caption || ''}</textarea>
+                        
+                        <div class="mt-4 flex space-x-2">
+                            <button onclick="document.getElementById('detail-modal').remove()" 
+                                    class="flex-1 px-4 py-2 text-gray-500 font-bold hover:bg-gray-100 rounded-xl transition-all text-sm">Хаах</button>
+                            <button id="save-caption-btn" 
+                                    onclick="saveNewCaption('${imgId}')"
+                                    class="flex-1 px-4 py-2 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 shadow-md transition-all text-sm">
+                                Хадгалах
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        async function saveNewCaption(imgId) {
+            const newCaption = document.getElementById('edit-caption-input').value;
+            const btn = document.getElementById('save-caption-btn');
+            
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+
+            const formData = new FormData();
+            formData.append('caption', newCaption);
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+            try {
+                const response = await fetch(`/update-image-caption/${imgId}/`, {
+                    method: 'POST',
+                    body: formData,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    const imgWrapper = document.getElementById(`img-wrapper-${imgId}`);
+                    if (imgWrapper) {
+                        const imgElement = imgWrapper.querySelector('img');
+                        imgElement.title = data.caption;
+                        const imgUrl = imgElement.src;
+                        imgElement.setAttribute('onclick', `showImageDetail('${imgUrl}', '${data.caption.replace(/'/g, "\\'")}', '${imgId}')`);
+                    }
+                    document.getElementById('detail-modal').remove();
+                }
+            } catch (error) {
+                console.error('Update error:', error);
+                alert("Хадгалахад алдаа гарлаа.");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = 'Хадгалах';
+            }
+        }
+
+        // --- МАЛ СОНГОХ БОЛОН ХАЙЛТЫН ХЭСЭГ ---
         function updateCheckboxes() {
-            // Хуудас ачаалагдах үед санах ой дахь ID-нууд байвал чек хийх
             document.querySelectorAll('.cow-checkbox').forEach(checkbox => {
                 if (selectedCowIds.includes(checkbox.value)) {
                     checkbox.checked = true;
@@ -276,7 +495,26 @@
             updateBadge();
         }
 
-        // 2. Checkbox дарах бүрт санах ойг шинэчлэх
+        function updateBadge() {
+            const badge = document.getElementById('selected-badge');
+            const submitBtn = document.getElementById('submit-btn');
+            if (!badge || !submitBtn) return;
+
+            if (selectedCowIds.length > 0) {
+                badge.innerHTML = `Сонгогдсон: ${selectedCowIds.length} мал`;
+                badge.className = "mb-4 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-bold text-center";
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                submitBtn.innerHTML = `🚀 ${selectedCowIds.length} МАЛД АКТ ҮҮСГЭХ`;
+            } else {
+                badge.innerHTML = "Мал сонгогдоогүй байна";
+                badge.className = "mb-4 bg-blue-50 text-blue-700 px-3 py-2 rounded-lg text-sm font-bold text-center";
+                submitBtn.disabled = true;
+                submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                submitBtn.innerHTML = `💾 МАЛ СОНГОНО УУ`;
+            }
+        }
+
         document.addEventListener('change', function(e) {
             if (e.target.classList.contains('cow-checkbox')) {
                 const id = e.target.value;
@@ -287,164 +525,113 @@
                 }
                 localStorage.setItem('selectedCowIds', JSON.stringify(selectedCowIds));
                 updateBadge();
+                checkSelectAllStatus();
             }
         });
 
-        // 3. Сонгосон малын тоог харуулах (Badge)
-        function updateBadge() {
-            const badge = document.getElementById('selected-badge');
-            const submitBtn = document.getElementById('submit-btn');
-            if (badge) {
-                if (selectedCowIds.length > 0) {
-                    badge.innerHTML = `Сонгогдсон: ${selectedCowIds.length} мал`;
-                    badge.classList.replace('bg-blue-50', 'bg-blue-600');
-                    badge.classList.replace('text-blue-700', 'text-white');
-                    submitBtn.disabled = false;
-                    submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                    submitBtn.innerHTML = `🚀 ${selectedCowIds.length} МАЛД НЭГДСЭН АКТ ҮҮСГЭХ`;
-                } else {
-                    badge.innerHTML = "Мал сонгогдоогүй байна";
-                    badge.classList.replace('bg-blue-600', 'bg-blue-50');
-                    badge.classList.replace('text-white', 'text-blue-700');
-                    submitBtn.disabled = true;
-                    submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
-                    submitBtn.innerHTML = `🚀 МАЛ СОНГОНО УУ`;
-                }
-            }
-        }
-
-        // // 4. Хадгалах үед санах ой дахь бүх ID-г форм руу нэмж илгээх
-        // document.getElementById('main-vet-form').addEventListener('submit', function(e) {
-        //     // 1. Хуучин нэмэгдсэн түр зуурын input-үүдийг устгах
-        //     this.querySelectorAll('input[name="selected_ids"]').forEach(n => n.remove());
-        //     // 2. localStorage-д байгаа бүх ID-г Hidden input болгож нэмэх
-        //     if (selectedCowIds.length === 0) {
-        //         alert("Мал сонгоогүй байна!");
-        //         e.preventDefault();
-        //         return;
-        //     }
-        //     // Санах ойд байгаа бүх ID-г Hidden input болгож нэмэх
-        //     selectedCowIds.forEach(id => {
-        //         const input = document.createElement('input');
-        //         input.type = 'hidden';
-        //         input.name = 'selected_ids'; // Backend дээр ирэх нэр
-        //         input.value = id;
-        //         this.appendChild(input);
-        //     });
-
-        //      // 2. localStorage-д байгаа бүх ID-г Hidden input болгож нэмэх
-        //     if (selectedCowIds.length === 0) {
-        //         alert("Мал сонгоогүй байна!");
-        //         e.preventDefault();
-        //         return;
-        //     }
-        //     // Амжилттай хадгалагдсаны дараа санах ойг цэвэрлэх
-        //     localStorage.removeItem('selectedCowIds');
-        // });
-
-        // JavaScript хэсэгт байгаа submit event-ийг ингэж шинэчил
-        document.getElementById('main-vet-form').addEventListener('submit', function(e) {
-            // 1. Хуучин нэмэгдсэн түр зуурын input-үүдийг устгах
-            this.querySelectorAll('input[name="selected_ids"]').forEach(n => n.remove());
-            
-            // 2. localStorage-аас ID-нуудыг баталгаажуулж авах
-            let currentIds = JSON.parse(localStorage.getItem('selectedCowIds')) || [];
-            
-            if (currentIds.length === 0) {
-                alert("Мал сонгоогүй байна!");
-                e.preventDefault();
-                return;
-            }
-
-            // 3. Бүх ID-г Hidden input болгож нэмэх
-            currentIds.forEach(id => {
-                const input = document.createElement('input');
-                input.type = 'hidden';
-                input.name = 'selected_ids';
-                input.value = id;
-                this.appendChild(input);
-            });
-
-            // 4. Түр хүлээгээд цэвэрлэх (Submit процесс эхэлсний дараа)
-            setTimeout(() => {
-                localStorage.removeItem('selectedCowIds');
-            }, 500);
-        });
-
-        // Хуудас ачаалагдахад ажиллуулах
-        window.onload = updateCheckboxes;
-        document.addEventListener('DOMContentLoaded', function() {
-            const quickSearch = document.getElementById('quickSearch');
-            const tableRows = Array.from(document.querySelectorAll('tbody tr')); // Мөрүүдийг массив болгож бэлдэх
-            let timeout = null;
-            syncCheckboxes();
-            checkSelectAllStatus(); 
-
-            quickSearch.addEventListener('input', function() {
-                // 1. Өмнөх хайлтын хүсэлтийг цуцлах (Debouncing)
-                clearTimeout(timeout);
-
-                // 2. Бичиж дуусахыг 200ms хүлээх (Ингэснээр үсэг болгон дээр гацахгүй)
-                timeout = setTimeout(() => {
-                    const searchTerm = this.value.toLowerCase();
-                    
-                    // 3. Хүснэгтийг "Fragment" ашиглан хурдан шүүх
-                    tableRows.forEach(row => {
-                        // Бирк болон Чип байгаа баганыг индексээр нь авна (index 1)
-                        const text = row.cells[1].textContent.toLowerCase();
-                        
-                        if (text.includes(searchTerm)) {
-                            row.style.display = "";
-                        } else {
-                            row.style.display = "none";
-                        }
-                    });
-                }, 200); 
-            });
-        });
-
-        // "Бүгдийг сонгох" checkbox-ыг олж авах
         const selectAllCheckbox = document.getElementById('selectAll');
-
         if (selectAllCheckbox) {
             selectAllCheckbox.addEventListener('change', function() {
-                // Одоо харагдаж байгаа хуудасны бүх checkbox-уудыг авах
                 const pageCheckboxes = document.querySelectorAll('.cow-checkbox');
-                
                 pageCheckboxes.forEach(checkbox => {
-                    const id = checkbox.value;
                     checkbox.checked = this.checked;
-
+                    const id = checkbox.value;
                     if (this.checked) {
-                        // Хэрэв сонгосон бол санах ойд байхгүй бол нэмэх
-                        if (!selectedCowIds.includes(id)) {
-                            selectedCowIds.push(id);
-                        }
+                        if (!selectedCowIds.includes(id)) selectedCowIds.push(id);
                     } else {
-                        // Сонголтыг цуцалсан бол санах ойноос хасах
                         selectedCowIds = selectedCowIds.filter(item => item !== id);
                     }
                 });
-                // Санах ойг шинэчлэх
                 localStorage.setItem('selectedCowIds', JSON.stringify(selectedCowIds));
                 updateBadge();
             });
         }
 
-        // Тухайн хуудасны бүх мал нэг бүрчлэн сонгогдсон байвал "Бүгдийг сонгох"-ыг автоматаар идэвхжүүлэх
         function checkSelectAllStatus() {
             const pageCheckboxes = document.querySelectorAll('.cow-checkbox');
-            if (pageCheckboxes.length === 0) return;
+            if (pageCheckboxes.length === 0 || !selectAllCheckbox) return;
+            selectAllCheckbox.checked = Array.from(pageCheckboxes).every(cb => cb.checked);
+        }
 
-            const allChecked = Array.from(pageCheckboxes).every(cb => cb.checked);
-            if (selectAllCheckbox) {
-                selectAllCheckbox.checked = allChecked;
+        document.getElementById('main-vet-form').addEventListener('submit', function(e) {
+            this.querySelectorAll('input[name="selected_ids"]').forEach(n => n.remove());
+            if (selectedCowIds.length === 0) {
+                alert("Мал сонгоогүй байна!");
+                e.preventDefault();
+                return;
+            }
+            selectedCowIds.forEach(id => {
+                const input = document.createElement('input');
+                input.type = 'hidden'; input.name = 'selected_ids'; input.value = id;
+                this.appendChild(input);
+            });
+            setTimeout(() => localStorage.removeItem('selectedCowIds'), 500);
+        });
+
+        document.addEventListener('DOMContentLoaded', function() {
+            updateCheckboxes();
+            checkSelectAllStatus();
+
+            const quickSearch = document.getElementById('quickSearch');
+            const tableRows = Array.from(document.querySelectorAll('tbody tr'));
+            let timeout = null;
+
+            if (quickSearch) {
+                quickSearch.addEventListener('input', function() {
+                    clearTimeout(timeout);
+                    timeout = setTimeout(() => {
+                        const searchTerm = this.value.toLowerCase();
+                        tableRows.forEach(row => {
+                            if (row.cells.length > 1) {
+                                const text = row.cells[1].textContent.toLowerCase();
+                                row.style.display = text.includes(searchTerm) ? "" : "none";
+                            }
+                        });
+                    }, 200);
+                });
+            }
+        });
+    
+        async function updateRecordStatus(recordId, newStatus) {
+            const selectEl = document.getElementById(`status-select-${recordId}`);
+            const originalColor = selectEl.className;
+            
+            // Түр зуур идэвхгүй болгох
+            selectEl.disabled = true;
+            
+            const formData = new FormData();
+            formData.append('record_id', recordId);
+            formData.append('status', newStatus);
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+            try {
+                const response = await fetch("{% url 'update_record_status' %}", {
+                    method: 'POST',
+                    body: formData,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    // Төлөвөөс хамаарч өнгийг солих
+                    selectEl.className = "text-[10px] font-bold rounded-lg border-gray-200 focus:ring-blue-500 p-1 ";
+                    if (newStatus === 'recovered') {
+                        selectEl.classList.add('bg-green-50', 'text-green-700', 'border-green-200');
+                    } else if (newStatus === 'died') {
+                        selectEl.classList.add('bg-red-50', 'text-red-700', 'border-red-200');
+                    } else {
+                        selectEl.classList.add('bg-orange-50', 'text-orange-700', 'border-orange-200');
+                    }
+                } else {
+                    alert("Алдаа гарлаа: " + data.error);
+                    selectEl.className = originalColor;
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert("Холболтын алдаа гарлаа.");
+            } finally {
+                selectEl.disabled = false;
             }
         }
-        
-        document.getElementById('main-vet-form').addEventListener('submit', function(e) {
-            
-        });
     </script>
-    
 {% endblock %}
