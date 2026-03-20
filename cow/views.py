@@ -1,25 +1,21 @@
 import openpyxl
-import pandas as pd
-import json
 import os
 from django.db import transaction
+from django.db.models import Count, OuterRef, Subquery, Max
 from django.contrib import messages
-from .models import Cow, Breed, Color, Herd, LivestockExit, Insemination, WeightLog, HerdMovement, HealthRecord, HealthRecordImage
-from django.shortcuts import redirect, render, get_object_or_404
-from django.http import HttpResponse
 from django.contrib.auth.decorators import login_required, user_passes_test
-from django.db.models import Count, OuterRef, Subquery, Exists
+from .models import Cow, Breed, LivestockExit, Insemination, WeightLog, HerdMovement, HealthRecord, HealthRecordImage
+from django.shortcuts import redirect, render, get_object_or_404
+from django.http import HttpResponse, JsonResponse
 from .filters import CowFilter
 from django.forms import modelformset_factory
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
+from django.utils import timezone
 from django.utils.dateparse import parse_date
 from dateutil.relativedelta import relativedelta
 from .forms import VetMedicalForm
-from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
 from django.core.paginator import Paginator
-from datetime import date, timedelta
-from django.utils import timezone
+from collections import defaultdict
 
 # Зөвхөн Админ, Тоо бүртгэгч, Мал зүйч нарт эрх өгөх функц
 def can_import_excel(user):
@@ -513,14 +509,41 @@ def add_vet_visit(request):
             print(form.errors) 
             messages.error(request, "Формын мэдээлэл алдаатай байна.")
             
+    # 1. Хугацааны утгуудыг GET хүсэлтээс авах
+    start_date_str = request.GET.get('start_date')
+    end_date_str = request.GET.get('end_date')
+    
     today = timezone.now().date()
-    last_month = today - timedelta(days=30)
-    # image_records = HealthRecord.objects.filter(discovered_date__gte=last_month).prefetch_related('images').order_by('-discovered_date') # 'images' гэдэг нь related_name юм
+    
+    # 2. Default утга: Сүүлийн 30 хоног
+    if start_date_str:
+        start_date = parse_date(start_date_str)
+    else:
+        start_date = today - timedelta(days=30)
+        
+    if end_date_str:
+        end_date = parse_date(end_date_str)
+    else:
+        end_date = today
+
+    # 3. Баазаас шүүх (Хугацааны хүрээнд)
+    records = HealthRecord.objects.filter(
+        discovered_date__range=[start_date, end_date] # Range ашиглах нь илүү найдвартай
+    ).prefetch_related('health_images', 'cattle').order_by('cattle__birk', '-discovered_date')
+
+    # Өгөгдлийг Мал -> Онош -> Актууд гэж зохион байгуулах
+    # grouped_data = defaultdict(lambda: defaultdict(list))
+    # for rec in records:
+    #     grouped_data[rec.cattle][rec.diagnosis].append(rec)
+
     context = {
         'form': form,
         'cows': page_obj,
         'filter': cow_filter,
-        'today_records': HealthRecord.objects.filter(discovered_date__gte=last_month).prefetch_related('health_images') # AJAX хүснэгтэд зориулав
+        'today_records': records,
+        'start_date': start_date.strftime('%Y-%m-%d'), # Форманд буцааж харуулахын тулд
+        'end_date': end_date.strftime('%Y-%m-%d'),
+        # 'grouped_records': dict(grouped_data),
     }
     return render(request, 'vet_visit.html', context)
 
@@ -603,3 +626,15 @@ def update_record_status(request):
         except Exception as e:
             return JsonResponse({'success': False, 'error': str(e)})
     return JsonResponse({'success': False, 'error': 'Invalid request'})
+
+def vet_visit_summary(request):
+    # Биркээр нь бүлэглэж, хамгийн сүүлийн эмчилгээний огноог авах
+    summary_records = HealthRecord.objects.values(
+        'cattle__birk', 
+        'cattle__id'
+    ).annotate(
+        visit_count=Count('id'),
+        last_visit=Max('discovered_date')
+    ).order_by('-last_visit')
+
+    return render(request, 'vet_visit_summary.html', {'summary_records': summary_records})

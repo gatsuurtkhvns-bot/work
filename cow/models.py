@@ -419,76 +419,58 @@ class CalvingRecord(models.Model):
     calving_date = models.DateField()
     status = models.CharField(choices=[('success', 'Амжилттай'), ('miscarriage', 'Хээл хаясан')])
 
-# @receiver(post_save, sender=HealthRecord)
-# def update_cow_state(sender, instance, **kwargs):
-#     cow = instance.cattle
-    
-#     # 1. Хэрэв өвчний тэмдэглэл Эдгэрсэн (recovered) болсон бол
-#     if instance.status == 'recovered':
-#         # Өөр идэвхтэй өвчлөл байгаа эсэхийг шалгана
-#         active_illness = HealthRecord.objects.filter(
-#             cattle=cow, 
-#             status__in=['sick', 'treating', 'quarantine', 'died']
-#         ).exists()
-        
-#         if not active_illness:
-#             cow.state = 'хэвийн'
-#             cow.save()
-            
-#     # 2. Хэрэв шинээр өвчтэй эсвэл эмчилгээтэй гэж бүртгэгдсэн бол
-#     elif instance.status in ['sick', 'treating', 'quarantine']:
-#         if cow.state != 'хэвийн биш':
-#             cow.state = 'хэвийн биш'
-#             cow.save()
-
 @receiver(post_save, sender=HealthRecord)
 def handle_cow_death_and_status(sender, instance, **kwargs):
-    cow = instance.cattle
+    cow_obj = instance.cattle
     
     # 1. Хэрэв мал ҮХСЭН (died) гэж бүртгэгдсэн бол
     if instance.status == 'died':
         with transaction.atomic():
             # Малын үндсэн төлөвийг 'үхсэн' болгох
-            if cow.state != 'үхсэн':
-                cow.state = 'үхсэн'
-                cow.save()
+            if cow_obj.state != 'үхсэн':
+                cow_obj.state = 'үхсэн'
+                cow_obj.save()
             
             # Тухайн малтай холбоотой БУСАД бүх идэвхтэй өвчний түүхийг 'died' болгож хаах
             # Ингэснээр 'Өнөөдрийн бүртгэл' хүснэгтээс автоматаар алга болно
             HealthRecord.objects.filter(
-                cattle=cow, 
+                cattle=cow_obj, 
                 status__in=['sick', 'treating', 'quarantine']
             ).exclude(id=instance.id).update(status='died')
 
             # LivestockExit (Хорогдлын акт) хүснэгтэд бичилт байгаа эсэхийг шалгаад байхгүй бол нэмэх
-            exit_exists = LivestockExit.objects.filter(cattle=cow).exists()
+            exit_exists = LivestockExit.objects.filter(cow=cow_obj).exists()
             if not exit_exists:
+                malchin_id = None
+                if cow_obj.herd and hasattr(cow_obj.herd, 'malchin_id'):
+                    malchin_id = cow_obj.herd.id # Сүргийн малчны ID-г авч байна
                 LivestockExit.objects.create(
-                    cattle=cow,
+                    cow=cow_obj,
                     exit_type='dead', # Таны моделын 'dead' эсвэл 'үхсэн' гэсэн choice-той тааруулах
                     reason=f"Өвчний улмаас хорогдсон: {instance.diagnosis}",
                     date=instance.discovered_date or date.today(),
-                    witness_malchin=f"Эмчилгээний тэмдэглэл (ID: {instance.id})-аас автоматаар үүсгэв."
+                    witness_malchin=malchin_id,
+                    document_no=f"ACT-{instance.id}-{cow_obj.chip if cow_obj.chip else cow_obj.birk}",
                 )
 
     # 2. Хэрэв өвчний тэмдэглэл Эдгэрсэн (recovered) болсон бол
     elif instance.status == 'recovered':
         # Өөр идэвхтэй өвчлөл байгаа эсэхийг шалгана
         active_illness = HealthRecord.objects.filter(
-            cattle=cow, 
+            cattle=cow_obj, 
             status__in=['sick', 'treating', 'quarantine']
         ).exists()
         
         # Хэрэв өөр өвчин байхгүй бол мал 'хэвийн' төлөвт шилжинэ
-        if not active_illness and cow.state != 'хэвийн':
-            cow.state = 'хэвийн'
-            cow.save()
+        if not active_illness and cow_obj.state != 'хэвийн':
+            cow_obj.state = 'хэвийн'
+            cow_obj.save()
             
     # 3. Хэрэв шинээр өвчтэй эсвэл эмчилгээтэй гэж бүртгэгдсэн бол
     elif instance.status in ['sick', 'treating', 'quarantine']:
-        if cow.state != 'хэвийн биш':
-            cow.state = 'хэвийн биш'
-            cow.save()
+        if cow_obj.state != 'хэвийн биш':
+            cow_obj.state = 'хэвийн биш'
+            cow_obj.save()
 
 
 
