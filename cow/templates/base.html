@@ -15,4 +15,70 @@
 <main class="container mx-auto px-4">
     {% block content %}
     {% endblock %}
+    
+    <div id="global-loader" class="hidden fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-[9999] flex items-center justify-center">
+        <div class="bg-white p-6 rounded-2xl shadow-2xl flex flex-col items-center border border-blue-100">
+            <div class="w-12 h-12 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mb-4"></div>
+            <p class="text-blue-900 font-black text-xs uppercase tracking-widest">Түр хүлээнэ үү...</p>
+        </div>
+    </div>
 </main>
+
+<style>
+    /* Эргэлддэг хөдөлгөөний анимаци */
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+    .animate-spin {
+        animation: spin 1s linear infinite;
+    }
+</style>
+
+<script>
+    const loader = document.getElementById('global-loader');
+
+    // 1. Хуудас шилжих (GET) үед Loader харуулах
+    window.addEventListener('beforeunload', () => {
+        loader.classList.remove('hidden');
+    });
+
+    // 2. Форм илгээх (POST/GET) үед Loader харуулах
+    document.addEventListener('submit', (e) => {
+        // Хэрэв форм алдаагүй бол loader харуулна
+        loader.classList.remove('hidden');
+    });
+
+    // 3. Хуудас бүрэн ачаалж дуусахад Loader-ийг нуух
+    window.addEventListener('load', () => {
+        loader.classList.add('hidden');
+    });
+
+    // 4. AJAX (fetch/axios) хүсэлтүүд дээр гараар дуудах функц
+    function showLoader() {
+        loader.classList.remove('hidden');
+    }
+    function hideLoader() {
+        loader.classList.add('hidden');
+    }
+</script>
+
+<style>
+    /* Ямар ч классгүй бүх label-д загвар өгөх */
+    label {
+        display: block;
+        font-size: 0.75rem; /* text-xs */
+        font-weight: 700;    /* font-bold */
+        color: #4b5563;    /* text-gray-600 */
+        margin-bottom: 0.25rem;
+    }
+
+    /* Хүснэгт доторх бүх input болон select-ийг ижил загвартай болгох */
+    table input, table select {
+        width: 100%;
+        padding: 0.5rem;
+        border: 1px solid #e5e7eb;
+        border-radius: 0.5rem;
+        font-size: 0.875rem;
+    }
+</style>

@@ -1,17 +1,9 @@
 
 {% extends 'base.html' %}{% load widget_tweaks %}
 {% block breadcrumb %}
-    <!-- <li>
-        <div class="flex items-center">
-            <svg class="w-4 h-4 text-gray-400 block" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
-            </svg>
-            <a href="#" class="ml-1 text-sm font-medium hover:text-blue-600 md:ml-2 text-gray-700">Мал сүрэг</a>
-        </div>
-    </li> -->
     <li aria-current="page">
         <div class="flex items-center">
-            <svg class="w-4 h-4 text-gray-400 block" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+            <svg class="w-4 h-4 text-gray-400 block" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
             </svg>
             <span class="ml-1 text-sm font-bold text-gray-500 md:ml-2">Бөөнөөр засах</span>
@@ -21,157 +13,161 @@
 
 {% block content %}
 {% render_field form.chip WIDGET_ERROR_CLASS="border-red-500 shadow-lg" %}
-    <div style="display: flex; gap: 10px;">
-        <div class="bg-slate-100 p-1 rounded-lg border" style = "width: 320px;">
-            <form method="get">
-                <h3 style="text-align: center; color: #475569; margin-bottom: 10px;">Шүүлтүүр</h3>
-                <div class="border-b border-gray-200 mb-4">
-                    <p style="font-weight: bold; font-size: 13px; color: #64748b; margin-bottom: 10px; text-transform: uppercase;">📦 Ерөнхий бүртгэл</p>
-                    <div style="margin-bottom: 10px;">
-                        <label>Суурь сонгох:</label><br>
-                        {{ filter.form.herd }}
+    <div class="text-center mb-8">
+        <h2 class="text-3xl font-extrabold text-gray-900">Мал сүргийн бүртгэл 🩺</h2>
+        <p class="mt-2 text-sm text-gray-600">Нийт малын мэдээллийг хянах болон засварлах хэсэг</p>
+    </div>   
+    <div class="max-w-6xl mx-auto mb-8 bg-white p-6 rounded-xl shadow-md">
+        <h2 class="text-xl font-bold mb-4">🔍 Мал шүүж сонгох</h2>
+        <!-- <div class="max-w-2xl mx-auto"> -->
+            <form method="get" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                    <!-- <h3 style="text-align: center; color: #475569; margin-bottom: 10px;">Шүүлтүүр</h3> -->    
+                    <!-- <p style="font-weight: bold; font-size: 13px; color: #64748b; margin-bottom: 10px; text-transform: uppercase;">📦 Ерөнхий бүртгэл</p> -->
+                    <div>
+                        <label class="block text-sm text-gray-500 mb-1">Суурь сонгох:</label>
+                        {% render_field filter.form.herd class="w-full p-1 rounded-xl border border-gray-300 text-sm" %}
                     </div>
-                    <div style="margin-bottom: 10px;">
-                        <label>Хүйс сонгох: </label>{{ filter.form.gender }}
+                    <div>
+                        <label class="block text-sm text-gray-500 mb-1">Хүйс сонгох: </label>
+                        {% render_field filter.form.gender class="w-full p-1 rounded-xl border border-gray-300 text-sm" %}
                     </div>
-                    <div style="margin-bottom: 10px;">
-                        <label>Үүлдэр сонгох: </label>{{ filter.form.breed }}
+                    <div>
+                        <label class="block text-sm text-gray-500 mb-1">Үүлдэр сонгох: </label>
+                        {% render_field filter.form.breed class="w-full p-1 rounded-xl border border-gray-300 text-sm" %}
                     </div>
-                        <!-- 1	Бух	Эр	
-                        2	Үнээ	Эм	36 сараас дээш
-                        3	Тугалтай үнээ	Эм	Тугалсаны дараахь үнээ
-                        4	Тугалах үнээ	Эм	Хээлтэй үнээ
-                        5	Сувай үнээ	Эм	Хээлтүүлэгт оруулах үнээ
-                        6	Саалийн үнээ	Эм 	Сүүний чиглэл үнээ
-                        7	Гунж	Эм	24-36 сар
-                        8	Шүдлэн	Эм,Эр	18-24 сар
-                        9	Бяруу	Эм,Эр	0.8-18 сар эхээс ялгагдсан 
-                        10	Нялх тугал	Эм,Эр	0-0.8 сар -->
-                    <div style="display: flex; gap: 10px; align-items: center;">
+                    <div>
+                        <label class="block text-sm text-gray-500 mb-1">Насаар нь шүүх (сараар):</label>
+                        {% render_field filter.form.age class="w-full p-1 rounded-xl border border-gray-300 text-sm" %}
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-500 mb-1">Хээлтэй эсэх:</label>
+                        {% render_field filter.form.is_pregnant class="w-full p-1 rounded-xl border border-gray-300 text-sm" %}
+                    </div>
+                    <!-- <div>
                         <div style="flex: 1;"> 
                             {{ filter.form.chip }}
                         </div>
                         <div style="flex: 1;">
                             {{ filter.form.birk }}
                         </div>
+                    </div> -->
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                            <i class="fa-solid fa-magnifying-glass text-gray-400"></i>
+                        </div>
+                        <input type="text" id="quickSearch" 
+                            class="block w-full p-2 pl-10 text-sm text-gray-900 border border-gray-300 rounded-xl bg-white focus:ring-blue-500 focus:border-blue-500 shadow-sm" 
+                            placeholder="Бирк эсвэл Чипний дугаараар шууд хайх...">
                     </div>
-                    <div style="margin-top: 10px; margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
-                        <label>Биркгүй мал хайх:</label>
+                    <div>
+                        <label class="block text-sm text-gray-500 mb-1">Махлах боломжтой (350кг+): </label>
+                        {% render_field filter.form.can_slaughter class="w-full p-1 rounded-xl border border-gray-300 text-sm" %}
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-500 mb-1">Биркгүй мал хайх:</label>
                         {{ filter.form.no_birk }}
-                    </div>
-                </div>    
-                <div class="border-b border-gray-200 mb-4">
-                    <p style="font-weight: bold; font-size: 13px; color: #64748b; margin-bottom: 10px; text-transform: uppercase;">🧬 Биологийн үзүүлэлт</p>
-                    <div style="margin-bottom: 10px;">
-                        <label>Насаар нь шүүх (сараар):</label><br>
-                        {{ filter.form.age }}
-                    </div>
-                    <div style="margin-bottom: 10px;">
-                        <label>Хээлтэй эсэх:</label>
-                        {{ filter.form.is_pregnant }}
-                    </div>
-                    <div style="margin-bottom: 15px;">
-                        <label>Махлах боломжтой (350кг+): </label>
-                        {{ filter.form.can_slaughter }}
-                    </div>
-                </div>
-                <div class="border-b border-gray-200 mb-4">
-                    <p style="font-weight: bold; font-size: 13px; color: #64748b; margin-bottom: 10px; text-transform: uppercase;">🐄 Үржил шим</p>
+                    </div>  
                     <div style="margin-bottom: 15px; align-items: center; gap: 10px;">
-                        <label>Сувай (сүүлийн 2жил тугаллаагүй):</label><br>
-                        {{ filter.form.barren_cows }}
+                        <label class="block text-sm text-gray-500 mb-1">Сувай (сүүлийн 2жил тугаллаагүй):</label>
+                        {% render_field filter.form.barren_cows class="w-full p-1 rounded-xl border border-gray-300 text-sm" %}
                     </div>
-
                     <div style="margin-bottom: 15px; align-items: center; gap: 10px;">
-                        <label>Эхтэйгээ нэг сүрэгт байгаа :</label><br>
-                        {{ filter.form.with_mother_in_herd }}
+                        <label class="block text-sm text-gray-500 mb-1">Эхтэйгээ нэг сүрэгт байгаа :</label>
+                        {% render_field filter.form.with_mother_in_herd class="w-full p-1 rounded-xl border border-gray-300 text-sm" %}
+                    </div> 
+                    <button type="submit" style="padding: 5px 15px; background: #007bff; color: white; border: none; cursor: pointer; width: 100%;">
+                        Хайх
+                    </button>
+                    <div style="margin-top: 10px; text-align: center;">
+                        <a href="?all=true" style="color: #007bff; text-decoration: none; font-weight: bold;">
+                            🔄 Шүүлтүүр цэвэрлэж, бүгдийг харах
+                        </a>
+                    </div>
+
+                    <!-- <div class="border-b border-gray-200 mb-4">
+                        <p style="font-weight: bold; font-size: 13px; color: #64748b; margin-bottom: 10px; text-transform: uppercase;">🧬 Биологийн үзүүлэлт</p>
+                        <p style="font-weight: bold; font-size: 13px; color: #64748b; margin-bottom: 10px; text-transform: uppercase;">🐄 Үржил шим</p>
+                    </div> -->
+            </form>
+        <!-- </div> -->
+        <div class="max-w-7xl mx-auto flex flex-col lg:flex-row gap-6">
+            <div class="lg:w-3/4">
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    {{ formset.management_form }}
+                    <div style="margin-bottom: 10px; text-decoration: none;">
+                        <label class="font-weight: bold text-blue-600/75">Шүүлтүүрээр олдсон: {{ total_count }} толгой мал </label>
+                        <label class="text-dark-600/75">Чеклэсэн мал бүрт нэг суурь ба ижил малын зүс онооход хэрэглэнэ/ толгой хэсгийн чек бүгдийг чеклэнэ.</label>
+                    </div>
+                    
+                    <table>
+                        <thead class="text-red-600/75">
+                            <tr>
+                                <th class="px-6 py-3 border-b text-left p-1 border rounded">
+                                    <input type="checkbox" id="check_all" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
+                                </th>
+                                <th class="font-normal p-1 border rounded">Чип</th>
+                                <th class="font-normal p-1 border rounded">Бирк</th>
+                                <th class="font-normal p-1 border rounded">Сүрэг</th>
+                                <th class="font-normal p-1 border rounded">Зүс</th>
+                                <th class="font-normal p-1 border rounded">Хүйс </th>
+                                <th class="font-normal p-1 border rounded">Нас (сар) </th>
+                                <th class="font-normal p-1 border rounded">Сүүлийн жин</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-center border border-red-100">
+                            {% for form in formset %}
+                            <tr class="cow-row">
+                                <td class="p-1 border rounded"><input type="checkbox" name="selected" class="cow-checkbox"></td>
+                                <td class="p-1 border rounded">{{ form.instance.chip }} {{ form.id }}</td>
+                                <td class="p-1 border rounded">{{ form.instance.birk }}</td>
+                                <td class="p-1 border rounded">{% render_field form.herd %}</td>
+                                <td class="p-1 border rounded">{% render_field form.color %}</td>
+                                <td class="p-1 border rounded text-center">
+                                    {% if form.instance.is_pregnant or form.instance.is_mother %}
+                                        <span class="text-blue-600">эм</span>
+                                        <input type="hidden" name="{{ form.gender.html_name }}" value="Эм">
+                                    {% else %}
+                                        {% render_field form.gender class="w-full text-sm" %}
+                                    {% endif %}
+                                </td>
+                                <td class="p-1 border rounded">{{ form.instance.age_in_months }}</td>
+                                <td class="p-1 border rounded">{{ form.instance.latest_weight }}</td>
+                            {% empty %}
+                            <tr>
+                                <td colspan="3" style="text-align: center; padding: 20px;">
+                                    Тухайн шүүлтийн дагуу мал олдсонгүй.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <br>
+                    <button type="submit" class="bg-blue-600 text-white px-8 py-2.5 rounded-lg hover:bg-blue-700 font-semibold transition-colors">Бүгдийг хадгалах</button>
+                    
+                </form>
+            </div>
+            <div class="lg:w-1/4">
+                <br><br>
+                <div class="sticky top-6">
+                    <div class="bg-white p-6 rounded-xl shadow-md border border-gray-200" style="max-height: 700px;">
+                        <div>
+                            <label class="block text-xs font-medium">Эхлэх огноо:</label>
+                            <input type="date" id="start_date" class="border rounded p-1 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium">Дуусах огноо:</label>
+                            <input type="date" id="end_date" class="border rounded p-1 text-sm">
+                        </div>
+                        <br>
+                        <button type="button" onclick="exportExcel()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md text-sm">
+                            Excel татах (Малын хөдөлгөөн)
+                        </button>
                     </div>
                 </div>
-                <button type="submit" style="padding: 5px 15px; background: #007bff; color: white; border: none; cursor: pointer; width: 100%;">
-                    Хайх
-                </button>
-                <div style="margin-top: 10px; text-align: center;">
-                    <a href="?all=true" style="color: #007bff; text-decoration: none; font-weight: bold;">
-                        🔄 Шүүлтүүр цэвэрлэж, бүгдийг харах
-                    </a>
-                </div>
-            </form>
-        </div>
-
-        <div>
-            <form method="post">
-                {% csrf_token %}
-                {{ formset.management_form }}
-                <div style="margin-bottom: 10px; text-decoration: none;">
-                    <label class="font-weight: bold text-blue-600/75">Шүүлтүүрээр олдсон: {{ total_count }} толгой мал </label> <br>
-                    <label class="text-dark-600/75">Чеклэсэн мал бүрт нэг суурь ба ижил малын зүс онооход хэрэглэнэ/ толгой хэсгийн чек бүгдийг чеклэнэ.</label>
-                </div>
-                <table>
-                    <thead class="text-red-600/75">
-                        <tr>
-                            <th class="px-6 py-3 border-b text-left p-1 border rounded">
-                                <input type="checkbox" id="check_all" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer">
-                            </th>
-                            <th class="font-normal p-1 border rounded">Чип</th>
-                            <th class="font-normal p-1 border rounded">Бирк</th>
-                            <th class="font-normal p-1 border rounded">Сүрэг</th>
-                            <th class="font-normal p-1 border rounded">Зүс</th>
-                            <th class="font-normal p-1 border rounded">Хүйс </th>
-                            <th class="font-normal p-1 border rounded">Нас (сар) </th>
-                            <th class="font-normal p-1 border rounded">Сүүлийн жин</th>
-                        </tr>
-                    </thead>
-                    <tbody class="text-center border border-red-100">
-                        {% for form in formset %}
-                        <tr class="cow-row">
-                            <td class="p-1 border rounded"><input type="checkbox" name="selected" class="cow-checkbox"></td>
-                            <td class="p-1 border rounded">{{ form.instance.chip }} {{ form.id }}</td>
-                            <td class="p-1 border rounded">{{ form.instance.birk }}</td>
-                            <td class="p-1 border rounded">{% render_field form.herd %}</td>
-                            <td class="p-1 border rounded">{% render_field form.color %}</td>
-                            <td class="p-1 border rounded text-center">
-                                {% if form.instance.is_pregnant or form.instance.is_mother %}
-                                    <span class="text-blue-600">эм</span>
-                                    <input type="hidden" name="{{ form.gender.html_name }}" value="Эм">
-                                {% else %}
-                                    {% render_field form.gender class="w-full text-sm" %}
-                                {% endif %}
-                            </td>
-                            <td class="p-1 border rounded">{{ form.instance.age_in_months }}</td>
-                            <td class="p-1 border rounded">{{ form.instance.latest_weight }}</td>
-                        {% empty %}
-                        <tr>
-                            <td colspan="3" style="text-align: center; padding: 20px;">
-                                Тухайн шүүлтийн дагуу мал олдсонгүй.
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-                <br>
-                <button type="submit" class="bg-blue-600 text-white px-8 py-2.5 rounded-lg hover:bg-blue-700 font-semibold transition-colors">Бүгдийг хадгалах</button>
-            </form>
-        </div>
-
-        <div class="flex justify-end">
-            <div class="items-start bg-slate-100 p-4 rounded-lg border w-80">
-                <div>
-                <label class="block text-xs font-medium">Эхлэх огноо:</label>
-                <input type="date" id="start_date" class="border rounded p-1 text-sm">
-            </div>
-            <div>
-                <label class="block text-xs font-medium">Дуусах огноо:</label>
-                <input type="date" id="end_date" class="border rounded p-1 text-sm">
-            </div>
-            <br>
-            <button type="button" onclick="exportExcel()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md text-sm">
-                Excel татах (Малын хөдөлгөөн)
-            </button>
             </div>
         </div>
-
     </div>
-
     <script>
         // 1. БҮГДИЙГ СОНГОХ ЛОГИК
         document.getElementById('check_all').addEventListener('change', function(e) {
@@ -230,5 +226,18 @@
 
         window.location.href = url;
     }
+
+    async function updateStatus(id, status) {
+        showLoader(); // Loader харуулах
+        try {
+            const response = await fetch('/update-url/', { ... });
+            // ... амжилттай болбол ...
+        } catch (error) {
+            console.error(error);
+        } finally {
+            hideLoader(); // Амжилттай болсон ч, алдаа гарсан ч loader-ийг нууна
+        }
+    }
     </script>
+    
 {% endblock %}
