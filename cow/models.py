@@ -302,6 +302,26 @@ class Insemination(models.Model):
     def __str__(self):
         return f"{self.cow.chip} - {self.get_insemination_type_display()}"
 
+class Diagnosis(models.Model):
+    name = models.CharField(max_length=200, verbose_name="Оношийн нэр")
+    description = models.TextField(blank=True, null=True, verbose_name="Тайлбар")
+    created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        verbose_name = "Онош"
+        verbose_name_plural = "Өвчлөлийн онош"
+    def __str__(self):
+        return self.name
+
+class Vaccine(models.Model):
+    name = models.CharField(max_length=200, verbose_name="Вакцины нэр")
+    manufacturer = models.CharField(max_length=200, blank=True, verbose_name="Үйлдвэрлэгч")
+    dosage_info = models.TextField(blank=True, verbose_name="Тунгийн заавар")
+    class Meta:
+        verbose_name = "Вакцин"
+        verbose_name_plural = "Вакцин"
+    def __str__(self):
+        return self.name
+
 class HealthRecord(models.Model):
     STATUS_CHOICES = [
         ('sick', 'Өвчтэй'),
@@ -312,7 +332,8 @@ class HealthRecord(models.Model):
     ]
 
     cattle = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='health_history')
-    diagnosis = models.CharField(max_length=200, verbose_name="Өвчний онош")
+    diagnosis = models.ForeignKey(Diagnosis, on_delete=models.PROTECT, null=True, blank=True, verbose_name="Онош")
+    vaccine = models.ForeignKey(Vaccine, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Хэрэглэсэн вакцин")
     symptoms = models.TextField(verbose_name="Шинж тэмдэг", blank=True)
     treatment = models.TextField(verbose_name="Хийгдэж буй эмчилгээ", blank=True)
 

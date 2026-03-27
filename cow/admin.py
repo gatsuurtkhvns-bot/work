@@ -3,7 +3,7 @@ from django.utils.html import format_html
 from import_export import resources, fields
 from import_export.widgets import ForeignKeyWidget
 from import_export.admin import ImportExportModelAdmin
-from .models import Users, Herd, SireGroup, Breed, Color, Cow, Insemination, HealthRecord, WeightLog, IDHistory, LivestockExit
+from .models import Users, Herd, SireGroup, Breed, Color, Cow, Insemination, HealthRecord, WeightLog, IDHistory, LivestockExit, Diagnosis, Vaccine
 from django.core.exceptions import ValidationError
 from django.contrib import messages
 from django.utils.safestring import mark_safe
@@ -36,7 +36,7 @@ class CowResource(resources.ModelResource):
         attribute='mother', 
         column_name='эхийн чип',
         widget=ForeignKeyWidget(Cow, 'chip')
-        ) # 'chip' талбараар нь Database-ээс хайна
+    ) # 'chip' талбараар нь Database-ээс хайна
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -87,15 +87,13 @@ class CowResource(resources.ModelResource):
         else:
             row['state'] = row.get('төлөв')
 
-        # 3. Эхийн чипийг боловсруулах
+        # 5. Эхийн чипийг боловсруулах
         m_chip = row.get('эхийн чип')
         if m_chip:
             # Баазаас чипээр нь эх малыг хайх
             mother_obj = Cow.objects.filter(chip=str(m_chip).strip()).first()
             if mother_obj:
                 # Хэрэв олдвол, 'mother' талбарт тэр малын ID-г онооно
-                #row['mother'] = mother_obj.id
-                # row['mother'] = mother_obj
                 row['mother_id'] = mother_obj.id
             else:
                 # Олдохгүй бол хоосон орхино (алдаа заахгүй)
@@ -129,17 +127,6 @@ class CowResource(resources.ModelResource):
             if mother_obj:
                 instance.mother = mother_obj
         super().save_instance(instance, is_create, row, **kwargs)   
-
-# # Админ хэсэгт Resource-оо холбох
-# class CowAdmin(ImportExportModelAdmin):
-#     resource_class = CowResource
-
-#     # Алдаа гарвал Traceback харуулахгүй, зөвхөн алдааны мэдээллийг харуулна
-#     import_export_change_list_template = 'admin/import_export/change_list_import_export.html'
-
-#     def get_instance(self, instance_loader, row):
-#         # Хэрэв id байхгүй бол шинээр үүсгэх гэж оролдох тохиргоо
-#         return False
     
 # 2. Эхлээд Inline ангийг зарлана (ЧУХАЛ!)
 class IDHistoryInline(admin.TabularInline):
@@ -148,7 +135,7 @@ class IDHistoryInline(admin.TabularInline):
     readonly_fields = ('change_date', 'changed_by')
     can_delete = False
 
-# 3. Нэгтгэсэн CowAdmin
+# Нэгтгэсэн CowAdmin
 @admin.register(Cow)
 class CowAdmin(ImportExportModelAdmin): # Энгийн admin цонхноос excel import export хийлгэнэ
     resource_class = CowResource
@@ -205,11 +192,6 @@ class HealthRecordAdmin(admin.ModelAdmin):
     search_fields = ('cattle__chip', 'diagnosis')
 
 class WeightLogResource(resources.ModelResource):
-    # cow = fields.Field(
-    #     column_name='EID',  # Excel файл дээрх чип баганын нэр
-    #     attribute='cow',
-    #     widget=ForeignKeyWidget(Cow, 'chip') # Cow моделийн 'chip' талбараар хайна
-    # )
     cow = fields.Field(column_name='EID', attribute='cattle', widget=ForeignKeyWidget(Cow, 'chip'))
     weight = fields.Field(column_name='Weight', attribute='weight')
     date = fields.Field(column_name='Date', attribute='date_measured')
@@ -255,3 +237,13 @@ class LivestockExitAdmin(admin.ModelAdmin):
     # Зөвхөн харах эрхтэй болгох (Акт нэгэнт үйлдсэн бол засахгүй)
     def has_change_permission(self, request, obj=None):
         return False
+    
+@admin.register(Diagnosis)
+class DiagnosisAdmin(admin.ModelAdmin):
+    list_display = ('name', 'created_at')
+    search_fields = ('name',)
+
+@admin.register(Vaccine)
+class VaccineAdmin(admin.ModelAdmin):
+    list_display = ('name', 'manufacturer')
+    search_fields = ('name',)

@@ -67,19 +67,19 @@
                         <label class="block text-sm text-gray-500 mb-1">Биркгүй мал хайх:</label>
                         {{ filter.form.no_birk }}
                     </div>  
-                    <div style="margin-bottom: 15px; align-items: center; gap: 10px;">
+                    <div>
                         <label class="block text-sm text-gray-500 mb-1">Сувай (сүүлийн 2жил тугаллаагүй):</label>
                         {% render_field filter.form.barren_cows class="w-full p-1 rounded-xl border border-gray-300 text-sm" %}
                     </div>
-                    <div style="margin-bottom: 15px; align-items: center; gap: 10px;">
+                    <div>
                         <label class="block text-sm text-gray-500 mb-1">Эхтэйгээ нэг сүрэгт байгаа :</label>
                         {% render_field filter.form.with_mother_in_herd class="w-full p-1 rounded-xl border border-gray-300 text-sm" %}
                     </div> 
-                    <button type="submit" style="padding: 5px 15px; background: #007bff; color: white; border: none; cursor: pointer; width: 100%;">
+                    <button type="submit" style="background: #007bff; color: white; margin-top: 5px; border: 2px solid #007bff; border-radius: 25px; cursor: pointer; width: 100%;" >
                         Хайх
                     </button>
-                    <div style="margin-top: 10px; text-align: center;">
-                        <a href="?all=true" style="color: #007bff; text-decoration: none; font-weight: bold;">
+                    <div>
+                        <a href="?all=true" class="block text-sm text-gray-500 mb-1">
                             🔄 Шүүлтүүр цэвэрлэж, бүгдийг харах
                         </a>
                     </div>

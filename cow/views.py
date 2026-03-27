@@ -1,10 +1,11 @@
 import openpyxl
 import os
+import json
 from django.db import transaction
 from django.db.models import Count, OuterRef, Subquery, Max
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
-from .models import Cow, Breed, LivestockExit, Insemination, WeightLog, HerdMovement, HealthRecord, HealthRecordImage
+from .models import Cow, Breed, LivestockExit, Insemination, WeightLog, HerdMovement, HealthRecord, HealthRecordImage, Diagnosis, Vaccine
 from django.shortcuts import redirect, render, get_object_or_404
 from django.http import HttpResponse, JsonResponse
 from .filters import CowFilter
@@ -455,17 +456,36 @@ def add_vet_visit(request):
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
 
+    diagnosis_list = list(Diagnosis.objects.values('id', 'name'))
+    vaccine_list = list(Vaccine.objects.values('id', 'name'))
+
+    # ЧУХАЛ: json.dumps() ашиглах
+    diagnosis_json = json.dumps(diagnosis_list)
+    vaccine_json = json.dumps(vaccine_list)
+
     form = VetMedicalForm()
     if request.method == "POST":
         form = VetMedicalForm(request.POST)
-        # JavaScript-ээс Hidden input-ээр ирж буй ID-нуудыг авах
-        selected_ids = request.POST.getlist('selected_ids')
 
         if form.is_valid():
+            # 1. Түр зуур санах ойд объект үүсгэх (Бааз руу хадгалахгүй)
+            record = form.save(commit=False)
+            action = form.cleaned_data['action_type']
+            selected_id = form.cleaned_data['diagnosis']
+            # JavaScript-ээс Hidden input-ээр ирж буй ID-нуудыг авах
+            selected_ids = request.POST.getlist('selected_ids')
+
             if not selected_ids:
                 messages.error(request, "Нэг ч мал сонгоогүй байна!")
             else:
                 try:
+                    diagnosis_obj = None
+                    vaccine_obj = None
+                    
+                    if action == 'VACCINE':
+                        vaccine_obj = Vaccine.objects.get(id=selected_id)
+                    else:
+                        diagnosis_obj = Diagnosis.objects.get(id=selected_id)
                     with transaction.atomic():
                         # Формын цэвэрлэсэн өгөгдлийг авах
                         data = form.cleaned_data
@@ -473,36 +493,42 @@ def add_vet_visit(request):
                         for cow_id in selected_ids:
                             cow = Cow.objects.get(id=cow_id)
                             # Шинэ HealthRecord үүсгэх
-                            record = HealthRecord.objects.create(
+                            new_record = HealthRecord.objects.create(
                                 cattle=cow,
-                                diagnosis=data.get('diagnosis'),
-                                symptoms=data.get('symptoms'),
-                                treatment=data.get('treatment'),
-                                vet_notes=data.get('vet_notes'),
-                                discovered_date=data.get('discovered_date') or date.today(),
-                                status='sick' if data.get('action_type') == 'SICK' else 'recovered'
+                                diagnosis=diagnosis_obj,
+                                vaccine=vaccine_obj,
+                                symptoms=record.symptoms,
+                                treatment=record.treatment,
+                                vet_notes=record.vet_notes,
+                                discovered_date=record.discovered_date or date.today(),
+                                status='sick' if action != 'DEATH' else 'died'
                             )
 
                             # Малын төлөв шинэчлэх
-                            if data.get('action_type') == 'DEATH':
-                                cow.state = 'үхсэн'
-                                cow.save()
+                            if action == 'DEATH':
                                 # Хорогдлын акт
-                                LivestockExit.objects.create(
+                                LivestockExit.objects.update_or_create(
                                     cow=cow,
-                                    exit_type='DEATH',
-                                    date=record.discovered_date,
-                                    reason=data.get('diagnosis'),
-                                    approved_by_vet=request.user,
-                                    document_no=f"ACT-{record.id}-{cow.id}"
+                                    defaults={
+                                        'exit_type': 'DEATH',
+                                        'date': record.discovered_date or date.today(),
+                                        'reason': diagnosis_obj.name,
+                                        'approved_by_vet': request.user,
+                                        'document_no': f"ACT-{record.id}-{cow.id}"
+                                    }
+                                    # exit_type='DEATH',
+                                    # date=record.discovered_date,
+                                    # reason=data.get('diagnosis'),
+                                    # approved_by_vet=request.user,
+                                    # document_no=f"ACT-{record.id}-{cow.id}"
                                 )
                             elif data.get('action_type') == 'SICK':
                                 cow.state = 'хэвийн биш'
                                 cow.save()
-
                     messages.success(request, f"Нийт {len(selected_ids)} малын бүртгэл хадгалагдлаа.")
                     return redirect('add_vet_visit')
                 except Exception as e:
+                    print(f"Хадгалахад алдаа гарлаа: {e}") # Эндээс яг ямар талбар алдаа зааж байгааг харна
                     messages.error(request, f"Алдаа гарлаа: {str(e)}")
         else:
             # Алдааг консол дээр харах (Debug хийхэд тустай)
@@ -512,7 +538,6 @@ def add_vet_visit(request):
     # 1. Хугацааны утгуудыг GET хүсэлтээс авах
     start_date_str = request.GET.get('start_date')
     end_date_str = request.GET.get('end_date')
-    
     today = timezone.now().date()
     
     # 2. Default утга: Сүүлийн 30 хоног
@@ -543,6 +568,9 @@ def add_vet_visit(request):
         'today_records': records,
         'start_date': start_date.strftime('%Y-%m-%d'), # Форманд буцааж харуулахын тулд
         'end_date': end_date.strftime('%Y-%m-%d'),
+        # JSON болгож дамжуулж байна
+        'diagnosis_json': json.dumps(diagnosis_list),
+        'vaccine_json': json.dumps(vaccine_list),
         # 'grouped_records': dict(grouped_data),
     }
     return render(request, 'vet_visit.html', context)

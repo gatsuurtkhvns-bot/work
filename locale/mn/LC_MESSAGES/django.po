@@ -19,3 +19,6 @@ msgstr "Экспортлох"
 
 msgid "Run"
 msgstr "Ажиллуулах"
+
+msgid "Cow"
+msgstr "Үхэр"
