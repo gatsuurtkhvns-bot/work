@@ -102,12 +102,10 @@ class Cow(models.Model):
     STATE1 = 'хэвийн'
     STATE2 = 'хэвийн биш'
     STATE3 = 'үхсэн'
-    STATE4 = 'төхөөрсөн'
     STATE_IN_CHOICES=[
         (STATE1, 'хэвийн'),
         (STATE2, 'хэвийн биш'),
         (STATE3, 'үхсэн'),
-        (STATE4, 'төхөөрсөн'),
     ]
 
     chip = models.CharField(max_length=20, null=True, blank=True, verbose_name="Чип")
@@ -321,35 +319,61 @@ class Vaccine(models.Model):
         verbose_name_plural = "Вакцин"
     def __str__(self):
         return self.name
+    
+class VaccinationRecord(models.Model):
+    """
+    Вакцины бүртгэл — HealthRecord-оос тусдаа хүснэгт.
+    Вакцин нь өвчлөл биш тул status талбар шаардлагагүй.
+    """
+    cattle        = models.ForeignKey('Cow', on_delete=models.CASCADE,
+                                      related_name='vaccinations', verbose_name="Мал")
+    vaccine       = models.ForeignKey(Vaccine, on_delete=models.PROTECT,
+                                      verbose_name="Вакцин")
+    vaccinated_date = models.DateField(default=timezone.now, verbose_name="Вакцин хийсэн огноо")
+    dose          = models.CharField(max_length=100, blank=True, verbose_name="Тун")
+    vet_notes     = models.TextField(blank=True, verbose_name="Эмчийн тэмдэглэл")
+    recorded_by   = models.ForeignKey('Users', on_delete=models.SET_NULL,
+                                      null=True, blank=True, related_name='vaccinations_recorded',
+                                      verbose_name="Бүртгэсэн эмч")
+
+    class Meta:
+        verbose_name = "Вакцины бүртгэл"
+        verbose_name_plural = "Вакцины бүртгэлүүд"
+        ordering = ['-vaccinated_date']
+
+    def __str__(self):
+        return f"{self.cattle.birk} — {self.vaccine.name} ({self.vaccinated_date})"
 
 class HealthRecord(models.Model):
+    """
+    Зөвхөн өвчлөл / эмчилгээний бүртгэл.
+    - vaccine талбар энд байхгүй (VaccinationRecord-д шилжсэн)
+    - 'died' статус байхгүй: малын үхэл LivestockExit-д бүртгэгдэнэ
+    """
     STATUS_CHOICES = [
-        ('sick', 'Өвчтэй'),
-        ('treating', 'Эмчилгээ хийгдэж буй'),
-        ('recovered', 'Эдгэрсэн'),
+        ('sick',       'Өвчтэй'),
+        ('treating',   'Эмчилгээ хийгдэж буй'),
+        ('recovered',  'Эдгэрсэн'),
         ('quarantine', 'Тусгаарласан'),
-        ('died', 'Үхсэн'),
     ]
 
     cattle = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='health_history')
-    diagnosis = models.ForeignKey(Diagnosis, on_delete=models.PROTECT, null=True, blank=True, verbose_name="Онош")
-    vaccine = models.ForeignKey(Vaccine, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Хэрэглэсэн вакцин")
+    diagnosis = models.ForeignKey(Diagnosis, on_delete=models.PROTECT, null=True, blank=True,verbose_name="Онош")
     symptoms = models.TextField(verbose_name="Шинж тэмдэг", blank=True)
     treatment = models.TextField(verbose_name="Хийгдэж буй эмчилгээ", blank=True)
-
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='sick')
-    
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='treating')
+    vet_notes = models.TextField(verbose_name="Эмчийн тэмдэглэл", blank=True)
     discovered_date = models.DateField(default=timezone.now, verbose_name="Илэрсэн огноо")
     recovered_date = models.DateField(null=True, blank=True, verbose_name="Эдгэрсэн огноо")
-    
-    vet_notes = models.TextField(verbose_name="Эмчийн тэмдэглэл", blank=True)
 
     class Meta:
         verbose_name = "Эрүүл мэндийн бүртгэл"
         verbose_name_plural = "Эрүүл мэндийн бүртгэлүүд"
+        ordering = ['-discovered_date']
 
     def __str__(self):
-        return f"{self.cattle.chip} - {self.diagnosis} ({self.get_status_display()})"   
+        # return f"{self.cattle.chip} - {self.diagnosis} ({self.get_status_display()})"   
+        return f"{self.cattle.birk} — {self.diagnosis} ({self.get_status_display()})"
 
 def get_upload_path(instance, filename):
     # instance нь HealthRecordImage-ийн объект байна
@@ -441,55 +465,26 @@ class CalvingRecord(models.Model):
     status = models.CharField(choices=[('success', 'Амжилттай'), ('miscarriage', 'Хээл хаясан')])
 
 @receiver(post_save, sender=HealthRecord)
-def handle_cow_death_and_status(sender, instance, **kwargs):
+def handle_cow_status_on_health_record(sender, instance, **kwargs):
+    """
+    HealthRecord хадгалагдах бүрт малын үндсэн төлөвийг (Cow.state) шинэчилнэ.
+    Үхлийг энд бүртгэхгүй — LivestockExit дээр хийгдэнэ.
+    """
     cow_obj = instance.cattle
-    
-    # 1. Хэрэв мал ҮХСЭН (died) гэж бүртгэгдсэн бол
-    if instance.status == 'died':
-        with transaction.atomic():
-            # Малын үндсэн төлөвийг 'үхсэн' болгох
-            if cow_obj.state != 'үхсэн':
-                cow_obj.state = 'үхсэн'
-                cow_obj.save()
-            
-            # Тухайн малтай холбоотой БУСАД бүх идэвхтэй өвчний түүхийг 'died' болгож хаах
-            # Ингэснээр 'Өнөөдрийн бүртгэл' хүснэгтээс автоматаар алга болно
-            HealthRecord.objects.filter(
-                cattle=cow_obj, 
-                status__in=['sick', 'treating', 'quarantine']
-            ).exclude(id=instance.id).update(status='died')
 
-            # LivestockExit (Хорогдлын акт) хүснэгтэд бичилт байгаа эсэхийг шалгаад байхгүй бол нэмэх
-            exit_exists = LivestockExit.objects.filter(cow=cow_obj).exists()
-            if not exit_exists:
-                malchin_id = None
-                if cow_obj.herd and hasattr(cow_obj.herd, 'malchin_id'):
-                    malchin_id = cow_obj.herd.id # Сүргийн малчны ID-г авч байна
-                LivestockExit.objects.create(
-                    cow=cow_obj,
-                    exit_type='dead', # Таны моделын 'dead' эсвэл 'үхсэн' гэсэн choice-той тааруулах
-                    reason=f"Өвчний улмаас хорогдсон: {instance.diagnosis}",
-                    date=instance.discovered_date or date.today(),
-                    witness_malchin=malchin_id,
-                    document_no=f"ACT-{instance.id}-{cow_obj.chip if cow_obj.chip else cow_obj.birk}",
-                )
-
-    # 2. Хэрэв өвчний тэмдэглэл Эдгэрсэн (recovered) болсон бол
-    elif instance.status == 'recovered':
-        # Өөр идэвхтэй өвчлөл байгаа эсэхийг шалгана
+    if instance.status == 'recovered':
+        # Өөр идэвхтэй өвчин байгаа эсэхийг шалгана
         active_illness = HealthRecord.objects.filter(
             cattle=cow_obj, 
             status__in=['sick', 'treating', 'quarantine']
-        ).exists()
+        ).exclude(id=instance.id).exists()
         
-        # Хэрэв өөр өвчин байхгүй бол мал 'хэвийн' төлөвт шилжинэ
         if not active_illness and cow_obj.state != 'хэвийн':
             cow_obj.state = 'хэвийн'
-            cow_obj.save()
+            cow_obj.save()       
             
-    # 3. Хэрэв шинээр өвчтэй эсвэл эмчилгээтэй гэж бүртгэгдсэн бол
     elif instance.status in ['sick', 'treating', 'quarantine']:
-        if cow_obj.state != 'хэвийн биш':
+        if cow_obj.state not in ['хэвийн биш', 'үхсэн']:
             cow_obj.state = 'хэвийн биш'
             cow_obj.save()
 

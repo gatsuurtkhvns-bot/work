@@ -1,5 +1,14 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+<style>
+/* Sidebar болон form input-уудын дотоод зай */
+.lg\:w-1\/3 input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.lg\:w-1\/3 select,
+.lg\:w-1\/3 textarea {
+    padding: 8px 12px !important;
+    line-height: 1.5;
+}
+</style>
 {% extends 'base.html' %}{% load widget_tweaks %}
 {% block breadcrumb %}
     <li aria-current="page">
@@ -108,240 +117,513 @@
             <div class="lg:w-1/3">
                 <div class="sticky top-6">
                     <!-- bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden -->
-                    <div class="bg-white p-6 rounded-xl shadow-md border border-gray-200" style="max-height: 700px;">
-                        <h2 class="font-black text-blue-900 mb-3 flex items-center">
-                            <i class="fa-solid fa-file-medical mr-3"></i> Сонгосон малуудад акт үүсгэх
-                        </h2>
+                    <div class="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden">
                         
-                        <div id="selected-badge" class="mb-4 bg-blue-50 text-blue-700 px-3 py-2 rounded-lg text-sm font-bold text-center">
-                            Мал сонгогдоогүй байна
+                        <!-- Форм сонгох tab -->
+                        <div class="flex border-b border-gray-200 bg-gray-50">
+                            <button type="button" id="btn-illness-panel" onclick="showSidePanel('illness')"
+                                class="side-tab flex-1 py-2.5 text-xs font-bold border-b-2 border-blue-600 text-blue-700 bg-white flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-stethoscope"></i> Өвчлөл
+                            </button>
+                            <button type="button" id="btn-vaccine-panel" onclick="showSidePanel('vaccine')"
+                                class="side-tab flex-1 py-2.5 text-xs font-bold border-b-2 border-transparent text-gray-500 hover:bg-gray-50 flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-syringe text-green-500"></i> Вакцин
+                            </button>
                         </div>
+
+                        <div class="p-5 overflow-y-auto" style="max-height: 680px;">
+                            <!-- Сонгосон малын тоо badge -->
+                            <div id="selected-badge" class="mb-4 bg-blue-50 text-blue-700 px-3 py-2 rounded-lg text-sm font-bold text-center">
+                                Мал сонгогдоогүй байна
+                            </div>
                         
-                        <div class="space-y-4">
-                            <div>
-                                <label class="block text-sm font-bold text-gray-700 mb-1">Үйлдэл</label>
-                                {% render_field form.action_type form="main-vet-form" class="w-full rounded-xl border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500" %}
-                            </div>
-
-                            <div>
-                                <label class="block text-sm font-bold text-gray-700 mb-1">Онош</label>
-                                {% render_field form.diagnosis form="main-vet-form" class="w-full rounded-xl border-gray-300 shadow-sm" placeholder="Онош бичих..." %}
-                            </div>
-
-                            <div class="grid grid-cols-1 gap-4">
-                                <div>
-                                    <label class="block text-sm font-bold text-gray-700 mb-1">Шинж тэмдэг</label>
-                                    {% render_field form.symptoms form="main-vet-form" rows="2" class="w-full rounded-xl border border-gray-300" %}
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-bold text-gray-700 mb-1">Эмчилгээ</label>
-                                    {% render_field form.treatment form="main-vet-form" rows="2" class="w-full rounded-xl border border-gray-300" %}
-                                </div>
-                            </div>
-
-                            <div>
-                                <label class="block text-sm font-bold text-gray-700 mb-1">Огноо</label>
-                                <input type="date" name="discovered_date" form="main-vet-form" required 
-                                    value="{% now 'Y-m-d' %}"
-                                    class="w-full rounded-xl border-gray-300 shadow-sm">
-                            </div>
-
-                            <div>
-                                <label class="block text-sm font-bold text-gray-700 mb-1">Эмчийн тэмдэглэл</label>
-                                {% render_field form.vet_notes form="main-vet-form" rows="2" class="w-full rounded-xl border border-gray-300" %}
-                            </div>
-
-                            <button type="submit" id="submit-btn" form="main-vet-form" disabled 
-                                    class="w-full mt-8 bg-blue-600 text-white font-black py-4 rounded-xl opacity-50 cursor-not-allowed hover:bg-blue-700 transition-all shadow-lg">
-                                💾 МАЛ СОНГОНО УУ
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="max-w-6xl mx-auto mt-12 bg-white rounded-2xl shadow-xl border border-gray-200 overflow-hidden mb-20">
-            <div class="bg-gradient-to-r from-gray-800 to-gray-700 px-6 py-4 flex justify-between items-center">
-                <h3 class="text-white font-bold flex items-center">
-                    <i class="fa-solid fa-camera-retro mr-2 text-blue-400"></i> Өнөөдрийн бүртгэлүүдэд зураг хавсаргах
-                </h3>
-                <span class="text-xs text-gray-300">Нийт: {{ today_records.count }}</span>
-            </div>
-            
-            <div id="image-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-black bg-opacity-50 backdrop-blur-sm">
-                <div class="flex items-center justify-center min-h-screen p-4">
-                    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden">
-                        <div class="bg-blue-600 p-6 text-white flex justify-between items-center">
-                            <h3 class="text-xl font-black uppercase tracking-wider">
-                                <i class="fa-solid fa-images mr-2"></i> Зураг ба Тайлбар оруулах
-                            </h3>
-                            <button onclick="closeImageModal()" class="hover:rotate-90 transition-transform">
-                                <i class="fa-solid fa-xmark text-2xl"></i>
-                            </button>
-                        </div>
-
-                        <div id="modal-image-list" class="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
-                            </div>
-
-                        <div class="p-6 bg-gray-50 border-t flex justify-end space-x-3">
-                            <button onclick="closeImageModal()" class="px-6 py-2 text-gray-500 font-bold hover:bg-gray-200 rounded-xl">Болих</button>
-                            <button id="final-upload-btn" class="px-8 py-2 bg-blue-600 text-white font-black rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all">
-                                БҮГДИЙГ ХАДГАЛАХ
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mb-6">
-                <form method="GET" class="flex flex-wrap items-end gap-4">
-                    <div>
-                        <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Эхлэх огноо</label>
-                        <input type="date" name="start_date" value="{{ start_date }}" 
-                            class="bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Дуусах огноо</label>
-                        <input type="date" name="end_date" value="{{ end_date }}" 
-                            class="bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2">
-                    </div>
-                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition-colors">
-                        <i class="fa-solid fa-magnifying-glass mr-2"></i> Шүүх
-                    </button>
-                    <a href="{% url 'add_vet_visit' %}" class="bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold py-2 px-4 rounded-lg text-sm transition-colors">
-                        Цэвэрлэх
-                    </a>
-                </form>
-            </div>
-
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200">
-                    <thead class="bg-gray-50 text-[11px] uppercase font-bold text-gray-500">
-                        <tr>
-                            <th class="px-6 py-3 text-left">Мал (Бирк)</th>
-                            <th class="px-6 py-3 text-left">Сүүлийн онош / Эмчилгээ</th>
-                            <th class="px-6 py-3 text-center">Зургууд</th>
-                            <th class="px-6 py-3 text-center">Төлөв</th>
-                            <th class="px-6 py-3 text-right">Түүх</th>
-                        </tr>
-                    </thead>
-                    <tbody class="bg-white divide-y divide-gray-100">
-                        {% regroup today_records by cattle.birk as cattle_groups %}
-
-                        {% for group in cattle_groups %}
-                            {% with latest=group.list.0 %}
-                            <tr class="hover:bg-blue-50/50 transition-colors">
-                                <td class="px-6 py-4 whitespace-nowrap">
-                                    <span class="font-black text-blue-900 text-lg">#{{ latest.cattle.birk }}</span>
-                                    <div class="text-[10px] text-gray-400 font-normal italic">Сүүлийн үзлэг: {{ latest.discovered_date|date:"Y.m.d" }}</div>
-                                </td>
-                                
-                                <td class="px-6 py-4">
-                                    {% if latest.diagnosis %}
-                                        <div class="text-sm font-bold text-gray-800">{{ latest.diagnosis }}</div>
-                                    {% elif latest.vaccine %}
-                                        <div class="text-sm font-bold text-gray-800">{{ latest.vaccine }} <span class="badge-blue">Вакцин</span></div>
-                                    {% endif %}
-                                    <div class="text-[10px] text-blue-500 font-medium">{{ group.list|length }} удаа үзлэг хийсэн</div>
-                                </td>
-                                
-                                <td class="px-6 py-4 text-center">
-                                    <div class="flex justify-center -space-x-2">
-                                        {% for rec in group.list %}
-                                            {% if rec.health_images.exists %}
-                                                <img src="{{ rec.health_images.last.image.url }}" class="h-8 w-8 rounded-full ring-2 ring-white object-cover shadow-sm">
-                                            {% endif %}
-                                        {% endfor %}
+                            <!-- ══════ ӨВЧЛӨЛ / ЭМЧИЛГЭЭ / ХОРОГДОЛ ══════ -->
+                            <div id="illness-panel">
+                                <input type="hidden" name="form_type" value="illness" form="main-vet-form">
+                                <div class="space-y-3">
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 mb-1">Үйлдэл</label>
+                                        {% render_field form.action_type form="main-vet-form" class="w-full rounded-xl border-gray-300 shadow-sm text-sm" %}
                                     </div>
-                                </td>
-                                
-                                <td class="px-6 py-4 text-center">
-                                    <select onchange="updateRecordStatus('{{ latest.id }}', this.value)"
-                                        id="status-select-{{ latest.id }}"
-                                        {% if latest.status == 'died' %} disabled {% endif %}
-                                        class="text-[10px] font-bold rounded-lg border-gray-200 focus:ring-blue-500 p-1 
-                                        {% if latest.status == 'recovered' %}bg-green-50 text-green-700 border-green-200
-                                        {% elif latest.status == 'died' %}bg-red-50 text-red-700 border-red-200
-                                        {% else %}bg-orange-50 text-orange-700 border-orange-200{% endif %}">
-                                    <option value="sick" {% if latest.status == 'sick' %}selected{% endif %}>🕒 ЭМЧИЛГЭЭТЭЙ</option>
-                                    <option value="recovered" {% if latest.status == 'recovered' %}selected{% endif %}>✅ ЭМЧЛЭГДСЭН</option>
-                                    <option value="quarantine" {% if latest.status == 'quarantine' %}selected{% endif %}>❌ ТУСГААРЛАСАН</option>
-                                    <option value="died" {% if latest.status == 'died' %}selected{% endif %}>❌ ХОРОГДСОН</option>
-                                </select>
-                                </td>
-                                
-                                <td class="px-6 py-4 text-right">
-                                    <button onclick="toggleDetail('history-{{ latest.cattle.id }}')" 
-                                            class="bg-blue-50 text-blue-600 px-3 py-1 rounded-md text-xs font-black uppercase hover:bg-blue-600 hover:text-white transition-all">
-                                        Түүх <i class="fa-solid fa-chevron-down ml-1 transition-transform" id="icon-{{ latest.cattle.id }}"></i>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 mb-1">Онош / Шалтгаан</label>
+                                        {% render_field form.diagnosis form="main-vet-form" class="w-full rounded-xl border-gray-300 shadow-sm text-sm" %}
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 mb-1">Шинж тэмдэг</label>
+                                        {% render_field form.symptoms form="main-vet-form" rows="2" class="w-full rounded-xl border border-gray-300 text-sm" %}
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 mb-1">Эмчилгээ</label>
+                                        {% render_field form.treatment form="main-vet-form" rows="2" class="w-full rounded-xl border border-gray-300 text-sm" %}
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 mb-1">Огноо</label>
+                                        <input type="date" name="discovered_date" form="main-vet-form" required 
+                                            value="{% now 'Y-m-d' %}"
+                                            class="w-full rounded-xl border-gray-300 shadow-sm text-sm p-2">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 mb-1">Эмчийн тэмдэглэл</label>
+                                        {% render_field form.vet_notes form="main-vet-form" rows="2" class="w-full rounded-xl border border-gray-300 text-sm" %}
+                                    </div>
+                                    <button type="submit" id="submit-btn" form="main-vet-form" disabled 
+                                        class="w-full mt-1 bg-blue-600 text-white font-black py-3 rounded-xl opacity-50 cursor-not-allowed transition-all shadow-lg text-sm">
+                                        💾 МАЛ СОНГОНО УУ
                                     </button>
-                                </td>
-                            </tr>
-
-                            <tr id="history-{{ latest.cattle.id }}" class="hidden bg-gray-50 border-l-4 border-blue-500">
-                                <td colspan="5" class="px-8 py-6">
-                                    <div class="space-y-4">
-                                        {% for history in group.list %}
-                                        <div class="flex items-center gap-6 p-3 bg-white rounded-lg border border-gray-100 shadow-sm">
-                                            <div class="w-32 flex-shrink-0">
-                                                <div class="text-[10px] font-black text-blue-500 uppercase">{{ history.discovered_date|date:"Y.m.d" }}</div>
-                                                {% if history.diagnosis %}
-                                                    <div class="text-xs font-bold text-gray-800 mt-1">{{ history.diagnosis }}</div>
-                                                {% else %}
-                                                    <div class="text-xs font-bold text-gray-800 mt-1">{{ history.vaccine }}</div>
-                                                {% endif %}
-                                            </div>
-
-                                            <div class="flex-1">
-                                                <p class="text-[11px] text-gray-600 leading-relaxed">{{ history.treatment|default:"Эмчилгээний тайлбар байхгүй..." }}</p>
-                                            </div>
-                                            <div class="flex-1">
-                                                <p class="text-[11px] text-gray-600 leading-relaxed">{{ history.vet_notes|default:"Эмчийн тэмдэглэл байхгүй..." }}</p>
-                                            </div>
-
-                                            <div class="flex items-center gap-1">
-                                                <div id="img-container-{{ history.id }}" class="flex gap-1">
-                                                    {% if history.health_images.all %}
-                                                        {% for img in history.health_images.all %}
-                                                        <div class="relative group" id="img-wrapper-{{ img.id }}">
-                                                            <img src="{{ img.image.url }}" 
-                                                                onclick="showImageDetail('{{ img.image.url }}', '{{ img.caption|escapejs }}', '{{ img.id }}')"
-                                                                class="h-12 w-12 rounded object-cover cursor-zoom-in border border-gray-200 hover:scale-105 transition-transform">
-                                                            <button onclick="deleteImage('{{ img.id }}')" class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[8px] opacity-0 group-hover:opacity-100 transition-opacity">
-                                                                <i class="fa-solid fa-x"></i>
-                                                            </button>
-                                                        </div>
-                                                        {% endfor %}
-                                                    {% else %}
-                                                        <span class="text-gray-400 text-xs italic">Зураггүй</span>
-                                                    {% endif %}
-                                                </div>
-                                                
-                                                <label class="cursor-pointer inline-block">
-                                                    <span class="bg-blue-50 text-blue-600 px-4 py-2 rounded-xl text-xs font-bold hover:bg-blue-600 hover:text-white transition-all shadow-sm border border-blue-100">
-                                                        <i class="fa-solid fa-plus mr-1"></i> Зураг нэмэх
-                                                    </span>
-                                                    <input type="file" class="hidden" accept="image/*" multiple 
-                                                        onchange="handleQuickUpload(this, '{{ history.id }}')">
-                                                </label>
-                                            </div>
-                                            <div class="flex items-left gap-2">
-                                                <p class="text-[11px] text-gray-600 leading-relaxed">{{ history.status|default:"Эмчилгээний тайлбар ороогүй..." }}</p>
-                                            </div>
-                                            
-                                        </div>
-                                        {% endfor %}
+                                </div>
+                            </div>
+                            
+                            <!-- ══════ ВАКЦИН ══════ -->
+                            <div id="vaccine-panel" class="hidden">
+                                <form method="post" id="vaccine-form" enctype="multipart/form-data">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="form_type" value="vaccine">
+                                    <div class="space-y-3">
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-600 mb-1">Вакцин</label>
+                                            {% render_field vacc_form.vaccine class="w-full rounded-xl border-gray-300 shadow-sm text-sm" %}
                                     </div>
-                                </td>
-                            </tr>
-                            {% endwith %}
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 mb-1">Хийсэн огноо</label>
+                                            {% render_field vacc_form.vaccinated_date class="w-full rounded-xl border-gray-300 shadow-sm text-sm" %}
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-600 mb-1">Тун</label>
+                                            {% render_field vacc_form.dose class="w-full rounded-xl border-gray-300 shadow-sm text-sm" %}
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-600 mb-1">Эмчийн тэмдэглэл</label>
+                                            {% render_field vacc_form.vet_notes rows="2" class="w-full rounded-xl border border-gray-300 text-sm" %}
+                                        </div>
+                                        <button type="submit" id="submit-vaccine-btn" disabled
+                                            class="w-full mt-1 bg-green-600 text-white font-black py-3 rounded-xl opacity-50 cursor-not-allowed transition-all shadow-lg text-sm">
+                                            💉 МАЛ СОНГОНО УУ
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
-    </div>
+
+        <div class="max-w-6xl mx-auto mt-12 mb-20">
+            <div class="bg-white rounded-2xl shadow-xl border border-gray-200 overflow-hidden">
+
+                <!-- Tab товчлуурууд -->
+                <div class="flex border-b border-gray-200 bg-gray-50">
+                    <button onclick="switchTab('tab-records')" id="btn-tab-records"
+                        class="tab-btn px-6 py-3 text-sm font-bold border-b-2 border-blue-600 text-blue-700 bg-white flex items-center gap-2">
+                        <i class="fa-solid fa-camera-retro text-blue-400"></i> Бүртгэлүүд
+                    </button>
+                    <button onclick="switchTab('tab-report')" id="btn-tab-report"
+                        class="tab-btn px-6 py-3 text-sm font-bold border-b-2 border-transparent text-gray-500 hover:text-gray-700 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-bar text-purple-400"></i> Тайлан &amp; График
+                    </button>
+                </div>
+
+                <!-- TAB 1: Бүртгэлүүд -->
+                <div id="tab-records" class="tab-content">
+
+                    <div class="bg-gradient-to-r from-gray-800 to-gray-700 px-6 py-4 flex justify-between items-center">
+                        <h3 class="text-white font-bold flex items-center">
+                            <i class="fa-solid fa-camera-retro mr-2 text-blue-400"></i> Эмчийн бүртгэлүүдэд зураг хавсаргах
+                        </h3>
+                        <span class="text-xs text-gray-300">Нийт: {{ today_records.count }}</span>
+                    </div>
+                
+                    <div id="image-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-black bg-opacity-50 backdrop-blur-sm">
+                        <div class="flex items-center justify-center min-h-screen p-4">
+                            <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden">
+                                <div class="bg-blue-600 p-6 text-white flex justify-between items-center">
+                                    <h3 class="text-xl font-black uppercase tracking-wider">
+                                        <i class="fa-solid fa-images mr-2"></i> Зураг ба Тайлбар оруулах
+                                    </h3>
+                                    <button onclick="closeImageModal()" class="hover:rotate-90 transition-transform">
+                                        <i class="fa-solid fa-xmark text-2xl"></i>
+                                    </button>
+                                </div>
+
+                                <div id="modal-image-list" class="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
+                                    </div>
+
+                                <div class="p-6 bg-gray-50 border-t flex justify-end space-x-3">
+                                    <button onclick="closeImageModal()" class="px-6 py-2 text-gray-500 font-bold hover:bg-gray-200 rounded-xl">Болих</button>
+                                    <button id="final-upload-btn" class="px-8 py-2 bg-blue-600 text-white font-black rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all">
+                                        БҮГДИЙГ ХАДГАЛАХ
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mb-6">
+                        <form method="GET" class="flex flex-wrap items-end gap-4">
+                            <div>
+                                <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Эхлэх огноо</label>
+                                <input type="date" name="start_date" value="{{ start_date }}" 
+                                    class="bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Дуусах огноо</label>
+                                <input type="date" name="end_date" value="{{ end_date }}" 
+                                    class="bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block p-2">
+                            </div>
+                            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg text-sm transition-colors">
+                                <i class="fa-solid fa-magnifying-glass mr-2"></i> Шүүх
+                            </button>
+                            <a href="{% url 'add_vet_visit' %}" class="bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold py-2 px-4 rounded-lg text-sm transition-colors">
+                                Цэвэрлэх
+                            </a>
+                        </form>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50 text-[11px] uppercase font-bold text-gray-500">
+                                <tr>
+                                    <th class="px-6 py-3 text-left">Мал (Бирк)</th>
+                                    <th class="px-6 py-3 text-left">Сүүлийн онош / Эмчилгээ</th>
+                                    <th class="px-6 py-3 text-center">Зургууд</th>
+                                    <th class="px-6 py-3 text-center">Төлөв</th>
+                                    <th class="px-6 py-3 text-right">Түүх</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-100">
+                                {% regroup today_records by cattle.birk as cattle_groups %}
+
+                                {% for group in cattle_groups %}
+                                    {% with latest=group.list.0 %}
+                                    <tr class="hover:bg-blue-50/50 transition-colors">
+                                        <td class="px-6 py-4 whitespace-nowrap">
+                                            <span class="font-black text-blue-900 text-lg">#{{ latest.cattle.birk }}</span>
+                                            <div class="text-[10px] text-gray-400 font-normal italic">Сүүлийн үзлэг: {{ latest.discovered_date|date:"Y.m.d" }}</div>
+                                        </td>
+                                        
+                                        <td class="px-6 py-4">
+                                            {% if latest.diagnosis %}
+                                                <div class="text-sm font-bold text-gray-800">{{ latest.diagnosis }}</div>
+                                            {% elif latest.vaccine %}
+                                                <div class="text-sm font-bold text-gray-800">{{ latest.vaccine }} <span class="badge-blue">Вакцин</span></div>
+                                            {% endif %}
+                                            <div class="text-[10px] text-blue-500 font-medium">{{ group.list|length }} удаа үзлэг хийсэн</div>
+                                        </td>
+                                        
+                                        <td class="px-6 py-4 text-center">
+                                            <div class="flex justify-center -space-x-2">
+                                                {% for rec in group.list %}
+                                                    {% if rec.health_images.exists %}
+                                                        <img src="{{ rec.health_images.last.image.url }}" class="h-8 w-8 rounded-full ring-2 ring-white object-cover shadow-sm">
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </div>
+                                        </td>
+                                        
+                                        <td class="px-6 py-4 text-center">
+                                            <select onchange="updateRecordStatus('{{ latest.id }}', this.value)"
+                                                id="status-select-{{ latest.id }}"
+                                                {% if latest.status == 'died' %} disabled {% endif %}
+                                                class="text-[10px] font-bold rounded-lg border-gray-200 focus:ring-blue-500 p-1 
+                                                {% if latest.status == 'recovered' %}bg-green-50 text-green-700 border-green-200
+                                                {% elif latest.status == 'died' %}bg-red-50 text-red-700 border-red-200
+                                                {% else %}bg-orange-50 text-orange-700 border-orange-200{% endif %}">
+                                            <option value="sick" {% if latest.status == 'sick' %}selected{% endif %}>🕒 ЭМЧИЛГЭЭТЭЙ</option>
+                                            <option value="recovered" {% if latest.status == 'recovered' %}selected{% endif %}>✅ ЭМЧЛЭГДСЭН</option>
+                                            <option value="quarantine" {% if latest.status == 'quarantine' %}selected{% endif %}>❌ ТУСГААРЛАСАН</option>
+                                            <option value="died" {% if latest.status == 'died' %}selected{% endif %}>❌ ХОРОГДСОН</option>
+                                        </select>
+                                        </td>
+                                        
+                                        <td class="px-6 py-4 text-right">
+                                            <button onclick="toggleDetail('history-{{ latest.cattle.id }}')" 
+                                                    class="bg-blue-50 text-blue-600 px-3 py-1 rounded-md text-xs font-black uppercase hover:bg-blue-600 hover:text-white transition-all">
+                                                Түүх <i class="fa-solid fa-chevron-down ml-1 transition-transform" id="icon-{{ latest.cattle.id }}"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+
+                                    <tr id="history-{{ latest.cattle.id }}" class="hidden bg-gray-50 border-l-4 border-blue-500">
+                                        <td colspan="5" class="px-8 py-6">
+                                            <div class="space-y-4">
+                                                {% for history in group.list %}
+                                                <div class="flex items-center gap-6 p-3 bg-white rounded-lg border border-gray-100 shadow-sm">
+                                                    <div class="w-32 flex-shrink-0">
+                                                        <div class="text-[10px] font-black text-blue-500 uppercase">{{ history.discovered_date|date:"Y.m.d" }}</div>
+                                                        {% if history.diagnosis %}
+                                                            <div class="text-xs font-bold text-gray-800 mt-1">{{ history.diagnosis }}</div>
+                                                        {% else %}
+                                                            <div class="text-xs font-bold text-gray-800 mt-1">{{ history.vaccine }}</div>
+                                                        {% endif %}
+                                                    </div>
+
+                                                    <div class="flex-1">
+                                                        <p class="text-[11px] text-gray-600 leading-relaxed">{{ history.treatment|default:"Эмчилгээний тайлбар байхгүй..." }}</p>
+                                                    </div>
+                                                    <div class="flex-1">
+                                                        <p class="text-[11px] text-gray-600 leading-relaxed">{{ history.vet_notes|default:"Эмчийн тэмдэглэл байхгүй..." }}</p>
+                                                    </div>
+
+                                                    <div class="flex items-center gap-1">
+                                                        <div id="img-container-{{ history.id }}" class="flex gap-1">
+                                                            {% if history.health_images.all %}
+                                                                {% for img in history.health_images.all %}
+                                                                <div class="relative group" id="img-wrapper-{{ img.id }}">
+                                                                    <img src="{{ img.image.url }}" 
+                                                                        onclick="showImageDetail('{{ img.image.url }}', '{{ img.caption|escapejs }}', '{{ img.id }}')"
+                                                                        class="h-12 w-12 rounded object-cover cursor-zoom-in border border-gray-200 hover:scale-105 transition-transform">
+                                                                    <button onclick="deleteImage('{{ img.id }}')" class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[8px] opacity-0 group-hover:opacity-100 transition-opacity">
+                                                                        <i class="fa-solid fa-x"></i>
+                                                                    </button>
+                                                                </div>
+                                                                {% endfor %}
+                                                            {% else %}
+                                                                <span class="text-gray-400 text-xs italic">Зураггүй</span>
+                                                            {% endif %}
+                                                        </div>
+                                                        
+                                                        <label class="cursor-pointer inline-block">
+                                                            <span class="bg-blue-50 text-blue-600 px-4 py-2 rounded-xl text-xs font-bold hover:bg-blue-600 hover:text-white transition-all shadow-sm border border-blue-100">
+                                                                <i class="fa-solid fa-plus mr-1"></i> Зураг нэмэх
+                                                            </span>
+                                                            <input type="file" class="hidden" accept="image/*" multiple 
+                                                                onchange="handleQuickUpload(this, '{{ history.id }}')">
+                                                        </label>
+                                                    </div>
+                                                    <div class="flex items-left gap-2">
+                                                        <p class="text-[11px] text-gray-600 leading-relaxed">{{ history.status|default:"Эмчилгээний тайлбар ороогүй..." }}</p>
+                                                    </div>
+                                                    
+                                                </div>
+                                                {% endfor %}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endwith %}
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div><!-- /overflow-x-auto -->
+                </div><!-- /tab-records -->
+
+                <!-- ===== TAB 2: Тайлан & График ===== -->
+                <div id="tab-report" class="tab-content hidden">
+                    <!-- Огноо шүүлтүүр -->
+                    <div class="p-4 bg-gray-50 border-b border-gray-100">
+                        <form method="GET" class="flex flex-wrap items-end gap-3" id="report-filter-form">
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Эхлэх огноо</label>
+                            <input type="date" name="start_date" value="{{ start_date }}"
+                            class="bg-white border border-gray-200 text-gray-900 text-sm rounded-lg p-2 focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Дуусах огноо</label>
+                            <input type="date" name="end_date" value="{{ end_date }}"
+                            class="bg-white border border-gray-200 text-gray-900 text-sm rounded-lg p-2 focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+                        <input type="hidden" name="tab" value="tab-report">
+                        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg text-sm">
+                            <i class="fa-solid fa-magnifying-glass mr-1"></i> Шүүх
+                        </button>
+                        <a href="{% url 'add_vet_visit' %}?tab=tab-report" class="bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold py-2 px-4 rounded-lg text-sm">
+                            Цэвэрлэх
+                        </a>
+                        </form>
+                    </div>
+
+                    <!-- Дүгнэлт карт -->
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 border-b border-gray-100 bg-white">
+                        <div class="bg-orange-50 border border-orange-100 rounded-xl p-4 text-center">
+                        <div class="text-3xl font-black text-orange-600">{{ status_dict.sick|default:"0" }}</div>
+                        <div class="text-[11px] font-bold text-gray-500 mt-1">🕒 Эмчилгээтэй</div>
+                        </div>
+                        <div class="bg-green-50 border border-green-100 rounded-xl p-4 text-center">
+                        <div class="text-3xl font-black text-green-600">{{ status_dict.recovered|default:"0" }}</div>
+                        <div class="text-[11px] font-bold text-gray-500 mt-1">✅ Эдгэрсэн</div>
+                        </div>
+                        <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 text-center">
+                        <div class="text-3xl font-black text-blue-600">{{ vaccinated_records.count }}</div>
+                        <div class="text-[11px] font-bold text-gray-500 mt-1">💉 Вакцинжуулсан</div>
+                        </div>
+                        <div class="bg-red-50 border border-red-100 rounded-xl p-4 text-center">
+                        <div class="text-3xl font-black text-red-600">{{ exit_records.count }}</div>
+                        <div class="text-[11px] font-bold text-gray-500 mt-1">💀 Хорогдол</div>
+                        </div>
+                    </div>
+
+                    <!-- Графикууд -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 border-b border-gray-100 bg-gray-50">
+                        <div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+                        <div class="text-xs font-bold text-gray-500 uppercase mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-stethoscope text-orange-400"></i> Оношоор — өвчлөлийн тоо
+                        </div>
+                        <canvas id="chart-diagnosis" height="220"></canvas>
+                        </div>
+                        <div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+                        <div class="text-xs font-bold text-gray-500 uppercase mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-syringe text-green-400"></i> Вакцинаар — хийгдсэн тоо
+                        </div>
+                        <canvas id="chart-vaccine" height="220"></canvas>
+                        </div>
+                        <div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+                        <div class="text-xs font-bold text-gray-500 uppercase mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-skull text-red-400"></i> Хорогдлын төрлөөр
+                        </div>
+                        <canvas id="chart-exit" height="220"></canvas>
+                        </div>
+                        <div class="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
+                        <div class="text-xs font-bold text-gray-500 uppercase mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-circle-half-stroke text-blue-400"></i> Нийт бүртгэлийн төлөв
+                        </div>
+                        <canvas id="chart-status" height="220"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Нэгдсэн хүснэгт: 3 хэсэгтэй -->
+                    <div class="p-4 space-y-6">
+
+                        <!-- Вакцин хүснэгт -->
+                        <div>
+                        <div class="flex items-center gap-2 mb-2">
+                            <i class="fa-solid fa-syringe text-green-500"></i>
+                            <span class="text-sm font-black text-gray-800 uppercase tracking-wide">Вакцинтай мал</span>
+                            <span class="bg-green-100 text-green-700 text-[10px] font-black px-2 py-0.5 rounded-full">{{ vaccinated_records.count }}</span>
+                        </div>
+                        <div class="overflow-x-auto rounded-xl border border-gray-200">
+                            <table class="min-w-full divide-y divide-gray-100 text-sm">
+                            <thead class="bg-green-50 text-[10px] uppercase font-bold text-gray-500">
+                                <tr>
+                                <th class="px-4 py-2 text-left">Бирк</th>
+                                <th class="px-4 py-2 text-left">Вакцин</th>
+                                <th class="px-4 py-2 text-left">Сүрэг</th>
+                                <th class="px-4 py-2 text-left">Огноо</th>
+                                <th class="px-4 py-2 text-left">Тэмдэглэл</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-50">
+                                {% for rec in vaccinated_records %}
+                                <tr class="hover:bg-green-50/50">
+                                <td class="px-4 py-2 font-black text-blue-900">#{{ rec.cattle.birk }}</td>
+                                <td class="px-4 py-2">
+                                    <span class="bg-green-100 text-green-800 text-xs font-bold px-2 py-0.5 rounded-lg">{{ rec.vaccine.name }}</span>
+                                </td>
+                                <td class="px-4 py-2 text-gray-600">{{ rec.cattle.herd.name|default:"—" }}</td>
+                                <td class="px-4 py-2 text-gray-600">{{ rec.discovered_date|date:"Y.m.d" }}</td>
+                                <td class="px-4 py-2 text-gray-400 text-xs truncate max-w-[160px]">{{ rec.vet_notes|default:"—" }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="5" class="px-4 py-6 text-center text-gray-400 text-xs">Бүртгэл олдсонгүй</td></tr>
+                                {% endfor %}
+                            </tbody>
+                            </table>
+                        </div>
+                        </div>
+
+                        <!-- Өвчлөл / Эмчилгээ хүснэгт -->
+                        <div>
+                        <div class="flex items-center gap-2 mb-2">
+                            <i class="fa-solid fa-heart-pulse text-orange-500"></i>
+                            <span class="text-sm font-black text-gray-800 uppercase tracking-wide">Өвчлөл / Эмчилгээ</span>
+                            <span class="bg-orange-100 text-orange-700 text-[10px] font-black px-2 py-0.5 rounded-full">{{ illness_records.count }}</span>
+                        </div>
+                        <div class="overflow-x-auto rounded-xl border border-gray-200">
+                            <table class="min-w-full divide-y divide-gray-100 text-sm">
+                            <thead class="bg-orange-50 text-[10px] uppercase font-bold text-gray-500">
+                                <tr>
+                                <th class="px-4 py-2 text-left">Бирк</th>
+                                <th class="px-4 py-2 text-left">Онош</th>
+                                <th class="px-4 py-2 text-left">Шинж тэмдэг</th>
+                                <th class="px-4 py-2 text-left">Эмчилгээ</th>
+                                <th class="px-4 py-2 text-center">Төлөв</th>
+                                <th class="px-4 py-2 text-left">Огноо</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-50">
+                                {% for rec in illness_records %}
+                                <tr class="hover:bg-orange-50/50">
+                                <td class="px-4 py-2">
+                                    <span class="font-black text-blue-900">#{{ rec.cattle.birk }}</span>
+                                    <div class="text-[10px] text-gray-400">{{ rec.cattle.herd.name|default:"" }}</div>
+                                </td>
+                                <td class="px-4 py-2">
+                                    <span class="bg-orange-100 text-orange-800 text-xs font-bold px-2 py-0.5 rounded-lg">{{ rec.diagnosis.name }}</span>
+                                </td>
+                                <td class="px-4 py-2 text-xs text-gray-500 max-w-[120px] truncate" title="{{ rec.symptoms }}">{{ rec.symptoms|default:"—" }}</td>
+                                <td class="px-4 py-2 text-xs text-gray-500 max-w-[120px] truncate" title="{{ rec.treatment }}">{{ rec.treatment|default:"—" }}</td>
+                                <td class="px-4 py-2 text-center">
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full
+                                    {% if rec.status == 'recovered' %}bg-green-100 text-green-700
+                                    {% elif rec.status == 'died' %}bg-red-100 text-red-700
+                                    {% elif rec.status == 'quarantine' %}bg-purple-100 text-purple-700
+                                    {% else %}bg-orange-100 text-orange-700{% endif %}">
+                                    {{ rec.get_status_display }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-2 text-gray-600">{{ rec.discovered_date|date:"Y.m.d" }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="6" class="px-4 py-6 text-center text-gray-400 text-xs">Бүртгэл олдсонгүй</td></tr>
+                                {% endfor %}
+                            </tbody>
+                            </table>
+                        </div>
+                        </div>
+
+                        <!-- Хорогдол хүснэгт -->
+                        <div>
+                        <div class="flex items-center gap-2 mb-2">
+                            <i class="fa-solid fa-skull text-red-500"></i>
+                            <span class="text-sm font-black text-gray-800 uppercase tracking-wide">Хорогдол</span>
+                            <span class="bg-red-100 text-red-700 text-[10px] font-black px-2 py-0.5 rounded-full">{{ exit_records.count }}</span>
+                        </div>
+                        <div class="overflow-x-auto rounded-xl border border-gray-200">
+                            <table class="min-w-full divide-y divide-gray-100 text-sm">
+                            <thead class="bg-red-50 text-[10px] uppercase font-bold text-gray-500">
+                                <tr>
+                                <th class="px-4 py-2 text-left">Бирк / Чип</th>
+                                <th class="px-4 py-2 text-left">Хорогдлын төрөл</th>
+                                <th class="px-4 py-2 text-left">Шалтгаан</th>
+                                <th class="px-4 py-2 text-left">Малын эмч</th>
+                                <th class="px-4 py-2 text-left">Актын №</th>
+                                <th class="px-4 py-2 text-left">Огноо</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-50">
+                                {% for ex in exit_records %}
+                                <tr class="hover:bg-red-50/50">
+                                <td class="px-4 py-2">
+                                    <span class="font-black text-blue-900">#{{ ex.cow.birk }}</span>
+                                    <div class="text-[10px] text-gray-400">{{ ex.cow.chip|default:"Чипгүй" }}</div>
+                                </td>
+                                <td class="px-4 py-2">
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full
+                                    {% if ex.exit_type == 'DEATH' %}bg-red-100 text-red-700
+                                    {% elif ex.exit_type == 'SLAUGHTER' %}bg-gray-100 text-gray-700
+                                    {% elif ex.exit_type == 'SALE' %}bg-blue-100 text-blue-700
+                                    {% else %}bg-yellow-100 text-yellow-700{% endif %}">
+                                    {{ ex.get_exit_type_display }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-2 text-xs text-gray-500 max-w-[160px] truncate" title="{{ ex.reason }}">{{ ex.reason|default:"—" }}</td>
+                                <td class="px-4 py-2 text-gray-600 text-xs">{{ ex.approved_by_vet.get_full_name|default:ex.approved_by_vet.username|default:"—" }}</td>
+                                <td class="px-4 py-2 text-xs font-mono text-gray-400">{{ ex.document_no }}</td>
+                                <td class="px-4 py-2 text-gray-600">{{ ex.date|date:"Y.m.d" }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="6" class="px-4 py-6 text-center text-gray-400 text-xs">Бүртгэл олдсонгүй</td></tr>
+                                {% endfor %}
+                            </tbody>
+                            </table>
+                        </div>
+                        </div>
+
+                    </div><!-- /p-4 tables -->
+                </div><!-- /tab-report -->
+
+            </div><!-- /card -->
+        </div><!-- /max-w-6xl -->
+    </div><!-- /block content -->
 
     <script>
         let currentFiles = []; 
@@ -545,24 +827,84 @@
             updateBadge();
         }
 
+        // ── Panel солих (Өвчлөл / Вакцин) ───────────────────────
+        function showSidePanel(type) {
+            const isIllness = type === 'illness';
+            document.getElementById('illness-panel').classList.toggle('hidden', !isIllness);
+            document.getElementById('vaccine-panel').classList.toggle('hidden', isIllness);
+
+            const btnI = document.getElementById('btn-illness-panel');
+            const btnV = document.getElementById('btn-vaccine-panel');
+            if (isIllness) {
+                btnI.classList.add('text-blue-700', 'border-blue-600', 'bg-white');
+                btnI.classList.remove('text-gray-500', 'border-transparent');
+                btnV.classList.remove('text-blue-700', 'border-blue-600', 'bg-white');
+                btnV.classList.add('text-gray-500', 'border-transparent');
+            } else {
+                btnV.classList.add('text-blue-700', 'border-blue-600', 'bg-white');
+                btnV.classList.remove('text-gray-500', 'border-transparent');
+                btnI.classList.remove('text-blue-700', 'border-blue-600', 'bg-white');
+                btnI.classList.add('text-gray-500', 'border-transparent');
+            }
+        }
+
+        // ── Вакцин форм submit — selected_ids нэмнэ ──────────────
+        document.addEventListener('DOMContentLoaded', function () {
+            const vaccForm = document.getElementById('vaccine-form');
+            if (vaccForm) {
+                vaccForm.addEventListener('submit', function (e) {
+                    this.querySelectorAll('input[name="selected_ids"]').forEach(n => n.remove());
+                    if (selectedCowIds.length === 0) {
+                        alert('Мал сонгоогүй байна!');
+                        e.preventDefault();
+                        return;
+                    }
+                    selectedCowIds.forEach(id => {
+                        const inp = document.createElement('input');
+                        inp.type = 'hidden';
+                        inp.name = 'selected_ids';
+                        inp.value = id;
+                        this.appendChild(inp);
+                    });
+                    setTimeout(() => localStorage.removeItem('selectedCowIds'), 500);
+                });
+            }
+        });
+
+        // ── Badge болон хоёр товчийг нэгэн зэрэг шинэчлэх ───────
         function updateBadge() {
-            const badge = document.getElementById('selected-badge');
+            const badge     = document.getElementById('selected-badge');
             const submitBtn = document.getElementById('submit-btn');
-            if (!badge || !submitBtn) return;
+            const vaccBtn   = document.getElementById('submit-vaccine-btn');
+            if (!badge) return;
 
             if (selectedCowIds.length > 0) {
                 badge.innerHTML = `Сонгогдсон: ${selectedCowIds.length} мал`;
-                badge.className = "mb-4 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-bold text-center";
-                submitBtn.disabled = false;
-                submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-                submitBtn.innerHTML = `🚀 ${selectedCowIds.length} МАЛД АКТ ҮҮСГЭХ`;
+                badge.className = 'mb-4 bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-bold text-center';
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    submitBtn.innerHTML = `🚀 ${selectedCowIds.length} МАЛД АКТ ҮҮСГЭХ`;
+                }
+                if (vaccBtn) {
+                    vaccBtn.disabled = false;
+                    vaccBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    vaccBtn.innerHTML = `💉 ${selectedCowIds.length} МАЛД ВАКЦИН БҮРТГЭХ`;
+                }
                 localStorage.removeItem('selectedCowIds');
             } else {
-                badge.innerHTML = "Мал сонгогдоогүй байна";
-                badge.className = "mb-4 bg-blue-50 text-blue-700 px-3 py-2 rounded-lg text-sm font-bold text-center";
-                submitBtn.disabled = true;
-                submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
-                submitBtn.innerHTML = `💾 МАЛ СОНГОНО УУ`;
+                badge.innerHTML = 'Мал сонгогдоогүй байна';
+                badge.className = 'mb-4 bg-blue-50 text-blue-700 px-3 py-2 rounded-lg text-sm font-bold text-center';
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                    submitBtn.innerHTML = '💾 МАЛ СОНГОНО УУ';
+                }
+                if (vaccBtn) {
+                    vaccBtn.disabled = true;
+                    vaccBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                    vaccBtn.innerHTML = '💉 МАЛ СОНГОНО УУ';
+                }
             }
         }
 
@@ -750,5 +1092,292 @@
             // Хуудас анх ачаалагдахад ажиллуулж сонголтыг бэлдэх
             updateOptions();
         });
+    </script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script>
+        // ============ TAB SWITCHING ============
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('text-blue-700', 'border-blue-600', 'bg-white');
+                btn.classList.add('text-gray-500', 'border-transparent');
+            });
+            document.getElementById(tabId).classList.remove('hidden');
+            const activeBtn = document.getElementById('btn-' + tabId);
+            if (activeBtn) {
+                activeBtn.classList.add('text-blue-700', 'border-blue-600', 'bg-white');
+                activeBtn.classList.remove('text-gray-500', 'border-transparent');
+            }
+            // URL-д tab хадгалах
+            const url = new URL(window.location);
+            url.searchParams.set('tab', tabId);
+            window.history.replaceState({}, '', url);
+            // Тайлан tab нэгдүгээр удаа нээгдэхэд график зурах
+            if (tabId === 'tab-report' && !window._chartsDrawn) {
+                window._chartsDrawn = true;
+                drawCharts();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const urlParams = new URLSearchParams(window.location.search);
+            const savedTab = urlParams.get('tab') || 'tab-records';
+            switchTab(savedTab);
+        });
+
+        // ============ CHART.JS ГРАФИКУУД ============
+        function drawCharts() {
+            const COLORS = [
+                '#3B82F6','#10B981','#F59E0B','#EF4444','#8B5CF6',
+                '#06B6D4','#F97316','#84CC16','#EC4899','#6B7280'
+            ];
+
+            // 1. Оношоор — pie график, тооцоо slice дотор харагдана
+            const diagLabels = [{% for d in diagnosis_summary %}"{{ d.diagnosis__name }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+            const diagData   = [{% for d in diagnosis_summary %}{{ d.total }}{% if not forloop.last %},{% endif %}{% endfor %}];
+            if (diagLabels.length > 0) {
+                const total = diagData.reduce((a, b) => a + b, 0);
+                new Chart(document.getElementById('chart-diagnosis'), {
+                    type: 'pie',
+                    data: {
+                        labels: diagLabels,
+                        datasets: [{
+                            data: diagData,
+                            backgroundColor: COLORS.slice(0, diagLabels.length),
+                            borderWidth: 2,
+                            borderColor: '#fff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    font: { size: 11 },
+                                    // Нэрийг 20 тэмдэгтэд хязгаарлаж, тооцоог нэмнэ
+                                    generateLabels: function(chart) {
+                                        const ds = chart.data.datasets[0];
+                                        return chart.data.labels.map((label, i) => {
+                                            const short = label.length > 18 ? label.slice(0, 17) + '…' : label;
+                                            return {
+                                                text: `${short}  —  ${ds.data[i]} мал`,
+                                                fillStyle: ds.backgroundColor[i],
+                                                strokeStyle: '#fff',
+                                                lineWidth: 2,
+                                                index: i
+                                            };
+                                        });
+                                    },
+                                    padding: 10,
+                                    boxWidth: 12,
+                                    boxHeight: 12,
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(ctx) {
+                                        const pct = ((ctx.parsed / total) * 100).toFixed(1);
+                                        return `  ${ctx.label}: ${ctx.parsed} мал (${pct}%)`;
+                                    }
+                                }
+                            },
+                            // Slice дотор тоо харуулах custom plugin
+                            datalabels: false
+                        }
+                    },
+                    plugins: [{
+                        id: 'pieLabels',
+                        afterDraw(chart) {
+                            const { ctx, data } = chart;
+                            const ds = chart.getDatasetMeta(0).data;
+                            ctx.save();
+                            ds.forEach((arc, i) => {
+                                const { x, y } = arc.tooltipPosition();
+                                const val = data.datasets[0].data[i];
+                                const pct = ((val / total) * 100).toFixed(0);
+                                // Хэтэрхий жижиг slice дээр текст хэвлэхгүй
+                                if (parseFloat(pct) < 5) return;
+                                ctx.fillStyle = '#fff';
+                                ctx.font = 'bold 12px sans-serif';
+                                ctx.textAlign = 'center';
+                                ctx.textBaseline = 'middle';
+                                ctx.fillText(`${val}`, x, y - 7);
+                                ctx.font = '10px sans-serif';
+                                ctx.fillText(`${pct}%`, x, y + 7);
+                            });
+                            ctx.restore();
+                        }
+                    }]
+                });
+            } else {
+                document.getElementById('chart-diagnosis').parentElement.innerHTML += '<p class="text-center text-gray-400 text-xs py-4">Өгөгдөл байхгүй</p>';
+            }
+
+            // 2. Вакцинаар
+            const vacLabels = [{% for v in vaccine_summary %}"{{ v.vaccine__name }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+            const vacData   = [{% for v in vaccine_summary %}{{ v.total }}{% if not forloop.last %},{% endif %}{% endfor %}];
+            if (vacLabels.length > 0) {
+                new Chart(document.getElementById('chart-vaccine'), {
+                    type: 'bar',
+                    data: {
+                        labels: vacLabels,
+                        datasets: [{ label: 'Малын тоо', data: vacData,
+                            backgroundColor: '#10B981', borderRadius: 6 }]
+                    },
+                    options: { responsive: true, plugins: { legend: { display: false } },
+                        scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+                });
+            } else {
+                document.getElementById('chart-vaccine').parentElement.innerHTML += '<p class="text-center text-gray-400 text-xs py-4">Өгөгдөл байхгүй</p>';
+            }
+
+            // 3. Хорогдлын төрлөөр — pie + slice дотор тоо/хувь
+            const exitLabels = [{% for e in exit_type_summary %}"{{ e.exit_type }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+            const exitData   = [{% for e in exit_type_summary %}{{ e.total }}{% if not forloop.last %},{% endif %}{% endfor %}];
+            const exitNames  = { 'DEATH': '💀 Хорогдол', 'SLAUGHTER': '🔪 Нядалгаа', 'SALE': '💰 Борлуулалт', 'LOST': '❓ Гээгдсэн' };
+            if (exitLabels.length > 0) {
+                const exitTotal = exitData.reduce((a, b) => a + b, 0);
+                new Chart(document.getElementById('chart-exit'), {
+                    type: 'pie',
+                    data: {
+                        labels: exitLabels.map(l => exitNames[l] || l),
+                        datasets: [{ data: exitData,
+                            backgroundColor: ['#EF4444','#6B7280','#3B82F6','#F59E0B'],
+                            borderWidth: 2, borderColor: '#fff' }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    font: { size: 11 },
+                                    generateLabels: function(chart) {
+                                        const ds = chart.data.datasets[0];
+                                        return chart.data.labels.map((label, i) => ({
+                                            text: `${label}  —  ${ds.data[i]} мал`,
+                                            fillStyle: ds.backgroundColor[i],
+                                            strokeStyle: '#fff',
+                                            lineWidth: 2,
+                                            index: i
+                                        }));
+                                    },
+                                    padding: 10, boxWidth: 12, boxHeight: 12
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(ctx) {
+                                        const pct = ((ctx.parsed / exitTotal) * 100).toFixed(1);
+                                        return `  ${ctx.label}: ${ctx.parsed} мал (${pct}%)`;
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    plugins: [{
+                        id: 'exitPieLabels',
+                        afterDraw(chart) {
+                            const { ctx, data } = chart;
+                            chart.getDatasetMeta(0).data.forEach((arc, i) => {
+                                const { x, y } = arc.tooltipPosition();
+                                const val = data.datasets[0].data[i];
+                                const pct = ((val / exitTotal) * 100).toFixed(0);
+                                if (parseFloat(pct) < 5) return;
+                                ctx.save();
+                                ctx.fillStyle = '#fff';
+                                ctx.font = 'bold 12px sans-serif';
+                                ctx.textAlign = 'center';
+                                ctx.textBaseline = 'middle';
+                                ctx.fillText(`${val}`, x, y - 7);
+                                ctx.font = '10px sans-serif';
+                                ctx.fillText(`${pct}%`, x, y + 7);
+                                ctx.restore();
+                            });
+                        }
+                    }]
+                });
+            } else {
+                document.getElementById('chart-exit').parentElement.innerHTML += '<p class="text-center text-gray-400 text-xs py-4">Өгөгдөл байхгүй</p>';
+            }
+
+            // 4. Нийт бүртгэлийн төлөв ('died' байхгүй болсон)
+            const statusLabels = ['🕒 Өвчтэй','💊 Эмчилж буй','✅ Эдгэрсэн','🚫 Тусгаарласан'];
+            const statusData   = [
+                {{ status_dict.sick|default:0 }},
+                {{ status_dict.treating|default:0 }},
+                {{ status_dict.recovered|default:0 }},
+                {{ status_dict.quarantine|default:0 }}
+            ];
+            const hasStatus = statusData.some(v => v > 0);
+            if (hasStatus) {
+                const statusTotal = statusData.reduce((a, b) => a + b, 0);
+                new Chart(document.getElementById('chart-status'), {
+                    type: 'pie',
+                    data: {
+                        labels: statusLabels,
+                        datasets: [{ data: statusData,
+                            backgroundColor: ['#F59E0B','#3B82F6','#10B981','#8B5CF6'],
+                            borderWidth: 2, borderColor: '#fff' }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    font: { size: 11 },
+                                    generateLabels: function(chart) {
+                                        const ds = chart.data.datasets[0];
+                                        return chart.data.labels.map((label, i) => ({
+                                            text: `${label}  —  ${ds.data[i]} мал`,
+                                            fillStyle: ds.backgroundColor[i],
+                                            strokeStyle: '#fff',
+                                            lineWidth: 2,
+                                            index: i
+                                        }));
+                                    },
+                                    padding: 10, boxWidth: 12, boxHeight: 12
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(ctx) {
+                                        const pct = ((ctx.parsed / statusTotal) * 100).toFixed(1);
+                                        return `  ${ctx.label}: ${ctx.parsed} мал (${pct}%)`;
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    plugins: [{
+                        id: 'statusPieLabels',
+                        afterDraw(chart) {
+                            const { ctx, data } = chart;
+                            chart.getDatasetMeta(0).data.forEach((arc, i) => {
+                                const { x, y } = arc.tooltipPosition();
+                                const val = data.datasets[0].data[i];
+                                const pct = ((val / statusTotal) * 100).toFixed(0);
+                                if (parseFloat(pct) < 5) return;
+                                ctx.save();
+                                ctx.fillStyle = '#fff';
+                                ctx.font = 'bold 12px sans-serif';
+                                ctx.textAlign = 'center';
+                                ctx.textBaseline = 'middle';
+                                ctx.fillText(`${val}`, x, y - 7);
+                                ctx.font = '10px sans-serif';
+                                ctx.fillText(`${pct}%`, x, y + 7);
+                                ctx.restore();
+                            });
+                        }
+                    }]
+                });
+            } else {
+                document.getElementById('chart-status').parentElement.innerHTML += '<p class="text-center text-gray-400 text-xs py-4">Өгөгдөл байхгүй</p>';
+            }
+        }
     </script>
 {% endblock %}

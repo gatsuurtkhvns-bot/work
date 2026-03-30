@@ -1,0 +1,41 @@
+<div class="row">
+    <div class="col-md-3">
+        <form method="get" class="card card-body">
+            <h4>Шүүлтүүр</h4>
+            {{ filter.form.as_p }}
+            <button type="submit" class="btn btn-primary">Шүүх</button>
+            <a href="?" class="btn btn-secondary mt-2">Цэвэрлэх</a>
+        </form>
+    </div>
+
+    <div class="col-md-9">
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Чип/Пайз</th>
+                    <th>Сүрэг</th>
+                    <th>Хүйс</th>
+                    <th>Нас</th>
+                    <th>Жин</th>
+                    <th>Үүлдэр</th>
+                    <th>Хээлтэй</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for cow in filter.qs %}
+                <tr>
+                    <td>{{ cow.chip }}</td>
+                    <td>{{ cow.herd }}</td>
+                    <td>{{ cow.get_gender_display }}</td>
+                    <td>{{ cow.age }}</td>
+                    <td>{{ cow.weight }} кг</td>
+                    <td>{{ cow.breed" }}</td>
+                    <td>{{ cow.is_pregnant|yesno:"Тийм,Үгүй" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6">Мал олдсонгүй.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
