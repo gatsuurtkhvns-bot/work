@@ -227,7 +227,7 @@
                 <!-- TAB 1: Бүртгэлүүд -->
                 <div id="tab-records" class="tab-content">
 
-                    <div class="bg-gradient-to-r from-gray-800 to-gray-700 px-6 py-4 flex justify-between items-center">
+                    <div class="bg-gradient-to-r from-gray-800 to-gray-700 px-6 py-3 flex items-center justify-between">
                         <h3 class="text-white font-bold flex items-center">
                             <i class="fa-solid fa-camera-retro mr-2 text-blue-400"></i> Эмчийн бүртгэлүүдэд зураг хавсаргах
                         </h3>
@@ -285,7 +285,7 @@
                             <thead class="bg-gray-50 text-[11px] uppercase font-bold text-gray-500">
                                 <tr>
                                     <th class="px-6 py-3 text-left">Мал (Бирк)</th>
-                                    <th class="px-6 py-3 text-left">Сүүлийн онош / Эмчилгээ</th>
+                                    <th class="px-6 py-3 text-left">Сонгосон хугацаан дахь онош / Эмчилгээ</th>
                                     <th class="px-6 py-3 text-center">Зургууд</th>
                                     <th class="px-6 py-3 text-center">Төлөв</th>
                                     <th class="px-6 py-3 text-right">Түүх</th>
@@ -293,118 +293,231 @@
                             </thead>
                             <tbody class="bg-white divide-y divide-gray-100">
                                 {% regroup today_records by cattle.birk as cattle_groups %}
-
                                 {% for group in cattle_groups %}
                                     {% with latest=group.list.0 %}
-                                    <tr class="hover:bg-blue-50/50 transition-colors">
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <span class="font-black text-blue-900 text-lg">#{{ latest.cattle.birk }}</span>
-                                            <div class="text-[10px] text-gray-400 font-normal italic">Сүүлийн үзлэг: {{ latest.discovered_date|date:"Y.m.d" }}</div>
-                                        </td>
-                                        
-                                        <td class="px-6 py-4">
-                                            {% if latest.diagnosis %}
-                                                <div class="text-sm font-bold text-gray-800">{{ latest.diagnosis }}</div>
-                                            {% elif latest.vaccine %}
-                                                <div class="text-sm font-bold text-gray-800">{{ latest.vaccine }} <span class="badge-blue">Вакцин</span></div>
-                                            {% endif %}
-                                            <div class="text-[10px] text-blue-500 font-medium">{{ group.list|length }} удаа үзлэг хийсэн</div>
-                                        </td>
-                                        
-                                        <td class="px-6 py-4 text-center">
-                                            <div class="flex justify-center -space-x-2">
-                                                {% for rec in group.list %}
-                                                    {% if rec.health_images.exists %}
-                                                        <img src="{{ rec.health_images.last.image.url }}" class="h-8 w-8 rounded-full ring-2 ring-white object-cover shadow-sm">
-                                                    {% endif %}
-                                                {% endfor %}
-                                            </div>
-                                        </td>
-                                        
-                                        <td class="px-6 py-4 text-center">
-                                            <select onchange="updateRecordStatus('{{ latest.id }}', this.value)"
-                                                id="status-select-{{ latest.id }}"
-                                                {% if latest.status == 'died' %} disabled {% endif %}
-                                                class="text-[10px] font-bold rounded-lg border-gray-200 focus:ring-blue-500 p-1 
-                                                {% if latest.status == 'recovered' %}bg-green-50 text-green-700 border-green-200
-                                                {% elif latest.status == 'died' %}bg-red-50 text-red-700 border-red-200
-                                                {% else %}bg-orange-50 text-orange-700 border-orange-200{% endif %}">
-                                            <option value="sick" {% if latest.status == 'sick' %}selected{% endif %}>🕒 ЭМЧИЛГЭЭТЭЙ</option>
-                                            <option value="recovered" {% if latest.status == 'recovered' %}selected{% endif %}>✅ ЭМЧЛЭГДСЭН</option>
-                                            <option value="quarantine" {% if latest.status == 'quarantine' %}selected{% endif %}>❌ ТУСГААРЛАСАН</option>
-                                            <option value="died" {% if latest.status == 'died' %}selected{% endif %}>❌ ХОРОГДСОН</option>
-                                        </select>
-                                        </td>
-                                        
-                                        <td class="px-6 py-4 text-right">
-                                            <button onclick="toggleDetail('history-{{ latest.cattle.id }}')" 
-                                                    class="bg-blue-50 text-blue-600 px-3 py-1 rounded-md text-xs font-black uppercase hover:bg-blue-600 hover:text-white transition-all">
-                                                Түүх <i class="fa-solid fa-chevron-down ml-1 transition-transform" id="icon-{{ latest.cattle.id }}"></i>
-                                            </button>
-                                        </td>
-                                    </tr>
-
-                                    <tr id="history-{{ latest.cattle.id }}" class="hidden bg-gray-50 border-l-4 border-blue-500">
-                                        <td colspan="5" class="px-8 py-6">
-                                            <div class="space-y-4">
-                                                {% for history in group.list %}
-                                                <div class="flex items-center gap-6 p-3 bg-white rounded-lg border border-gray-100 shadow-sm">
-                                                    <div class="w-32 flex-shrink-0">
-                                                        <div class="text-[10px] font-black text-blue-500 uppercase">{{ history.discovered_date|date:"Y.m.d" }}</div>
-                                                        {% if history.diagnosis %}
-                                                            <div class="text-xs font-bold text-gray-800 mt-1">{{ history.diagnosis }}</div>
-                                                        {% else %}
-                                                            <div class="text-xs font-bold text-gray-800 mt-1">{{ history.vaccine }}</div>
+                                        <tr class="hover:bg-blue-50/50 transition-colors">
+                                            <td class="px-6 py-4 whitespace-nowrap">
+                                                <span class="font-black text-blue-900 text-lg">#{{ latest.cattle.birk }}</span>
+                                                <div class="text-[10px] text-gray-400 font-normal italic">Сүүлийн үзлэг: {{ latest.discovered_date|date:"Y.m.d" }}</div>
+                                            </td>
+                                            
+                                            <td class="px-6 py-4">
+                                                {% if latest.diagnosis %}
+                                                    <div class="text-sm font-bold text-gray-800">{{ latest.diagnosis }}</div>
+                                                {% elif latest.vaccine %}
+                                                    <div class="text-sm font-bold text-gray-800">{{ latest.vaccine }} <span class="badge-blue">Вакцин</span></div>
+                                                {% endif %}
+                                                <div class="text-[10px] text-blue-500 font-medium">{{ group.list|length }} удаа үзлэг хийсэн</div>
+                                            </td>
+                                            
+                                            <td class="px-6 py-4 text-center">
+                                                <div class="flex justify-center -space-x-2">
+                                                    {% for rec in group.list %}
+                                                        {% if rec.health_images.exists %}
+                                                            <img src="{{ rec.health_images.last.image.url }}" class="h-8 w-8 rounded-full ring-2 ring-white object-cover shadow-sm">
                                                         {% endif %}
-                                                    </div>
+                                                    {% endfor %}
+                                                </div>
+                                            </td>
+                                            
+                                            <td class="px-6 py-4 text-center">
+                                                <select onchange="updateRecordStatus('{{ latest.id }}', this.value)"
+                                                    id="status-select-{{ latest.id }}"
+                                                    class="text-[10px] font-bold rounded-lg border-gray-200 focus:ring-blue-500 p-1 
+                                                    {% if latest.status == 'recovered' %}bg-green-50 text-green-700 border-green-200
+                                                    {% elif latest.status == 'quarantine' %}bg-purple-50 text-purple-700 border-purple-200
+                                                    {% else %}bg-orange-50 text-orange-700 border-orange-200{% endif %}">
+                                                    <option value="sick" {% if latest.status == 'sick' %}selected{% endif %}>🕒 ӨВЧТЭЙ</option>
+                                                    <option value="treating" {% if latest.status == 'treating' %}selected{% endif %}>💊 ЭМЧИЛЖ БУЙ</option>
+                                                    <option value="recovered" {% if latest.status == 'recovered' %}selected{% endif %}>✅ ЭМЧЛЭГДСЭН</option>
+                                                    <option value="quarantine" {% if latest.status == 'quarantine' %}selected{% endif %}>🚫 ТУСГААРЛАСАН</option>
+                                                </select>
+                                            </td>
+                                            
+                                            <td class="px-6 py-4 text-right">
+                                                <button onclick="toggleDetail('history-{{ latest.cattle.id }}')" 
+                                                        class="bg-blue-50 text-blue-600 px-3 py-1 rounded-md text-xs font-black uppercase hover:bg-blue-600 hover:text-white transition-all">
+                                                    Түүх <i class="fa-solid fa-chevron-down ml-1 transition-transform" id="icon-{{ latest.cattle.id }}"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
 
-                                                    <div class="flex-1">
-                                                        <p class="text-[11px] text-gray-600 leading-relaxed">{{ history.treatment|default:"Эмчилгээний тайлбар байхгүй..." }}</p>
-                                                    </div>
-                                                    <div class="flex-1">
-                                                        <p class="text-[11px] text-gray-600 leading-relaxed">{{ history.vet_notes|default:"Эмчийн тэмдэглэл байхгүй..." }}</p>
-                                                    </div>
-
-                                                    <div class="flex items-center gap-1">
-                                                        <div id="img-container-{{ history.id }}" class="flex gap-1">
-                                                            {% if history.health_images.all %}
-                                                                {% for img in history.health_images.all %}
-                                                                <div class="relative group" id="img-wrapper-{{ img.id }}">
-                                                                    <img src="{{ img.image.url }}" 
-                                                                        onclick="showImageDetail('{{ img.image.url }}', '{{ img.caption|escapejs }}', '{{ img.id }}')"
-                                                                        class="h-12 w-12 rounded object-cover cursor-zoom-in border border-gray-200 hover:scale-105 transition-transform">
-                                                                    <button onclick="deleteImage('{{ img.id }}')" class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[8px] opacity-0 group-hover:opacity-100 transition-opacity">
-                                                                        <i class="fa-solid fa-x"></i>
-                                                                    </button>
-                                                                </div>
-                                                                {% endfor %}
+                                        <tr id="history-{{ latest.cattle.id }}" class="hidden bg-gray-50 border-l-4 border-blue-500">
+                                            <td colspan="5" class="px-8 py-6">
+                                                <div class="space-y-4">
+                                                    {% for history in group.list %}
+                                                    <div class="flex items-center gap-6 p-3 bg-white rounded-lg border border-gray-100 shadow-sm">
+                                                        <div class="w-32 flex-shrink-0">
+                                                            <div class="text-[10px] font-black text-blue-500 uppercase">{{ history.discovered_date|date:"Y.m.d" }}</div>
+                                                            {% if history.diagnosis %}
+                                                                <div class="text-xs font-bold text-gray-800 mt-1">{{ history.diagnosis }}</div>
                                                             {% else %}
-                                                                <span class="text-gray-400 text-xs italic">Зураггүй</span>
+                                                                <div class="text-xs font-bold text-gray-800 mt-1">{{ history.vaccine }}</div>
                                                             {% endif %}
                                                         </div>
-                                                        
-                                                        <label class="cursor-pointer inline-block">
-                                                            <span class="bg-blue-50 text-blue-600 px-4 py-2 rounded-xl text-xs font-bold hover:bg-blue-600 hover:text-white transition-all shadow-sm border border-blue-100">
-                                                                <i class="fa-solid fa-plus mr-1"></i> Зураг нэмэх
-                                                            </span>
-                                                            <input type="file" class="hidden" accept="image/*" multiple 
-                                                                onchange="handleQuickUpload(this, '{{ history.id }}')">
-                                                        </label>
+
+                                                        <div class="flex-1">
+                                                            <p class="text-[11px] text-gray-600 leading-relaxed">{{ history.treatment|default:"Эмчилгээний тайлбар байхгүй..." }}</p>
+                                                        </div>
+                                                        <div class="flex-1">
+                                                            <p class="text-[11px] text-gray-600 leading-relaxed">{{ history.vet_notes|default:"Эмчийн тэмдэглэл байхгүй..." }}</p>
+                                                        </div>
+
+                                                        <div class="flex items-center gap-1">
+                                                            <div id="img-container-{{ history.id }}" class="flex gap-1">
+                                                                {% if history.health_images.all %}
+                                                                    {% for img in history.health_images.all %}
+                                                                        <div class="relative group" id="img-wrapper-{{ img.id }}">
+                                                                            <img src="{{ img.image.url }}" 
+                                                                                onclick="showImageDetail('{{ img.image.url }}', '{{ img.caption|escapejs }}', '{{ img.id }}')"
+                                                                                class="h-12 w-12 rounded object-cover cursor-zoom-in border border-gray-200 hover:scale-105 transition-transform">
+                                                                            <button onclick="deleteImage('{{ img.id }}')" class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[8px] opacity-0 group-hover:opacity-100 transition-opacity">
+                                                                                <i class="fa-solid fa-x"></i>
+                                                                            </button>
+                                                                        </div>
+                                                                    {% endfor %}
+                                                                {% else %}
+                                                                    <span class="text-gray-400 text-xs italic">Зураггүй</span>
+                                                                {% endif %}
+                                                            </div>
+                                                            
+                                                            <label class="cursor-pointer inline-block">
+                                                                <span class="bg-blue-50 text-blue-600 border-blue-100 hover:bg-blue-600 hover:text-white px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-sm border">
+                                                                    <i class="fa-solid fa-plus"></i>
+                                                                </span>
+                                                                <input type="file" class="hidden" accept="image/*" multiple 
+                                                                    onchange="handleQuickUpload(this, '{{ history.id }}')">
+                                                            </label>
+                                                        </div>
+                                                        <div class="flex items-left gap-2">
+                                                            <p class="text-[11px] text-gray-600 leading-relaxed">{{ history.status|default:"Эмчийн тайлбар байхгүй..." }}</p>
+                                                        </div>
                                                     </div>
-                                                    <div class="flex items-left gap-2">
-                                                        <p class="text-[11px] text-gray-600 leading-relaxed">{{ history.status|default:"Эмчилгээний тайлбар ороогүй..." }}</p>
-                                                    </div>
-                                                    
+                                                    {% endfor %}
                                                 </div>
-                                                {% endfor %}
-                                            </div>
-                                        </td>
-                                    </tr>
+                                            </td>
+                                        </tr>
                                     {% endwith %}
                                 {% endfor %}
                             </tbody>
                         </table>
-                    </div><!-- /overflow-x-auto -->
+                    </div><!-- /health records overflow-x-auto -->
+                    
+                    <!-- ══════ ХОРОГДЛЫН БҮРТГЭЛ ══════ -->
+                    <div class="mt-6">
+                        <div class="bg-gradient-to-r from-red-800 to-red-700 px-6 py-3 flex items-center justify-between">
+                            <h3 class="text-white font-bold flex items-center gap-2">
+                                <i class="fa-solid fa-skull text-red-200"></i> Хорогдлын бүртгэл
+                            </h3>
+                            <span class="text-xs text-red-200">Нийт: {{ exit_records.count }}</span>
+                        </div>
+
+                        <!-- Exit зураг upload modal -->
+                        <div id="exit-image-modal" class="fixed inset-0 z-50 hidden bg-black bg-opacity-50 backdrop-blur-sm overflow-y-auto">
+                            <div class="flex items-center justify-center min-h-screen p-4">
+                                <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden">
+                                    <div class="bg-red-700 p-5 text-white flex justify-between items-center">
+                                        <h3 class="font-black uppercase tracking-wide flex items-center gap-2">
+                                            <i class="fa-solid fa-images"></i> Актад зураг хавсаргах
+                                        </h3>
+                                        <button onclick="closeExitModal()" class="hover:rotate-90 transition-transform">
+                                            <i class="fa-solid fa-xmark text-xl"></i>
+                                        </button>
+                                    </div>
+                                    <div id="exit-modal-image-list" class="p-5 space-y-3 max-h-[55vh] overflow-y-auto"></div>
+                                    <div class="p-5 bg-gray-50 border-t flex justify-end gap-3">
+                                        <button onclick="closeExitModal()" class="px-5 py-2 text-gray-500 font-bold hover:bg-gray-200 rounded-xl">Болих</button>
+                                        <button id="exit-final-upload-btn" class="px-7 py-2 bg-red-600 text-white font-black rounded-xl hover:bg-red-700 shadow-md">
+                                            ХАДГАЛАХ
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto border border-red-100 rounded-b-xl">
+                            <table class="min-w-full divide-y divide-red-100">
+                                <thead class="bg-red-50 text-[11px] uppercase font-bold text-red-500">
+                                    <tr>
+                                        <th class="px-5 py-3 text-left">Мал (Бирк)</th>
+                                        <th class="px-5 py-3 text-left">Хорогдлын төрөл</th>
+                                        <th class="px-5 py-3 text-left">Шалтгаан / Онош</th>
+                                        <th class="px-5 py-3 text-left">Малын эмч</th>
+                                        <th class="px-5 py-3 text-left">Огноо</th>
+                                        <th class="px-5 py-3 text-center">Зургууд</th>
+                                        <th class="px-5 py-3 text-center">Үйлдэл</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-red-50">
+                                    {% for exit in exit_records %}
+                                    <tr class="hover:bg-red-50/40 transition-colors">
+                                        <td class="px-5 py-3">
+                                            <span class="font-black text-red-800">#{{ exit.cow.birk }}</span>
+                                            <div class="text-[10px] text-gray-400">{{ exit.cow.chip|default:"Чипгүй" }}</div>
+                                        </td>
+                                        <td class="px-5 py-3">
+                                            <span class="text-[10px] font-bold px-2 py-1 rounded-full
+                                                {% if exit.exit_type == 'DEATH' %}bg-red-100 text-red-700
+                                                {% elif exit.exit_type == 'SLAUGHTER' %}bg-gray-100 text-gray-700
+                                                {% elif exit.exit_type == 'SALE' %}bg-blue-100 text-blue-700
+                                                {% else %}bg-yellow-100 text-yellow-700{% endif %}">
+                                                {{ exit.get_exit_type_display }}
+                                            </span>
+                                        </td>
+                                        <td class="px-5 py-3 text-xs text-gray-600 max-w-[180px]">
+                                            <div class="truncate" title="{{ exit.reason }}">{{ exit.reason|default:"—" }}</div>
+                                            <div class="text-[10px] text-gray-400 font-mono mt-0.5">{{ exit.document_no }}</div>
+                                        </td>
+                                        <td class="px-5 py-3 text-xs text-gray-600">
+                                            {{ exit.approved_by_vet.get_full_name|default:exit.approved_by_vet.username|default:"—" }}
+                                        </td>
+                                        <td class="px-5 py-3 text-sm text-gray-600">{{ exit.date|date:"Y.m.d" }}</td>
+                                        <td class="px-5 py-3">
+                                            <div class="flex justify-center items-center gap-1 flex-wrap">
+                                                <div id="exit-img-container-{{ exit.id }}" class="flex gap-1">
+                                                    {% for img in exit.exit_images.all %}
+                                                    <div class="relative group" id="exit-img-wrapper-{{ img.id }}">
+                                                        <img src="{{ img.image.url }}"
+                                                            onclick="showImageDetail('{{ img.image.url }}', '{{ img.caption|escapejs }}', '{{ img.id }}')"
+                                                            class="h-10 w-10 rounded object-cover cursor-zoom-in border border-red-200 hover:scale-105 transition-transform">
+                                                        <button onclick="deleteExitImage('{{ img.id }}')"
+                                                            class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[8px] opacity-0 group-hover:opacity-100 transition-opacity">
+                                                            <i class="fa-solid fa-x"></i>
+                                                        </button>
+                                                    </div>
+                                                    {% empty %}
+                                                    <span class="text-gray-400 text-[10px] italic">Зураггүй</span>
+                                                    {% endfor %}
+                                                </div>
+                                                <label class="cursor-pointer ml-1">
+                                                    <span class="bg-red-50 text-red-500 border border-red-100 hover:bg-red-500 hover:text-white px-2 py-1.5 rounded-lg text-[10px] font-bold transition-all">
+                                                        <i class="fa-solid fa-plus"></i>
+                                                    </span>
+                                                    <input type="file" class="hidden" accept="image/*" multiple
+                                                        onchange="handleExitImageUpload(this, '{{ exit.id }}')">
+                                                </label>
+                                            </div>
+                                        </td>
+                                        <td class="px-5 py-3 text-center">
+                                            <a href="{% url 'exit_act_pdf' exit.id %}"
+                                               class="inline-flex items-center gap-1 bg-gray-800 hover:bg-gray-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm">
+                                                <i class="fa-solid fa-file-pdf text-red-300"></i> PDF
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr>
+                                        <td colspan="7" class="px-6 py-8 text-center text-gray-400">
+                                            <i class="fa-solid fa-skull text-3xl mb-2 block opacity-20"></i>
+                                            Сонгосон хугацаанд хорогдлын бүртгэл олдсонгүй
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div><!-- /хорогдлын бүртгэл -->
+                    
                 </div><!-- /tab-records -->
 
                 <!-- ===== TAB 2: Тайлан & График ===== -->
@@ -631,7 +744,6 @@
         let selectedCowIds = JSON.parse(localStorage.getItem('selectedCowIds')) || [];
 
         // --- ЗУРАГ УДИРДАХ ХЭСЭГ ---
-
         function handleQuickUpload(input, recordId) {
             const files = Array.from(input.files);
             if (files.length === 0) return;
@@ -745,6 +857,93 @@
             .then(data => {
                 if (data.success) {
                     const el = document.getElementById(`img-wrapper-${imgId}`);
+                    if (el) el.remove();
+                }
+            });
+        }
+
+        // ── Хорогдлын актын зураг ────────────────────────────────
+        let exitCurrentFiles = [];
+        let exitActiveId = null;
+
+        function handleExitImageUpload(input, exitId) {
+            const files = Array.from(input.files);
+            if (!files.length) return;
+            exitActiveId = exitId;
+            exitCurrentFiles = files;
+            const list = document.getElementById('exit-modal-image-list');
+            list.innerHTML = '';
+            files.forEach((file, i) => {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    list.insertAdjacentHTML('beforeend', `
+                        <div class="flex items-center gap-3 bg-gray-50 p-3 rounded-xl border border-gray-100">
+                            <img src="${e.target.result}" class="w-16 h-16 object-cover rounded-lg shadow-sm">
+                            <div class="flex-1">
+                                <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Тайлбар #${i+1}</label>
+                                <input type="text" id="exit-caption-${i}"
+                                    class="w-full rounded-lg border-gray-200 text-sm py-1.5 px-2"
+                                    placeholder="Зургийн тайлбар...">
+                            </div>
+                        </div>`);
+                };
+                reader.readAsDataURL(file);
+            });
+            document.getElementById('exit-image-modal').classList.remove('hidden');
+            input.value = '';
+        }
+
+        function closeExitModal() {
+            document.getElementById('exit-image-modal').classList.add('hidden');
+            exitCurrentFiles = [];
+        }
+
+        document.getElementById('exit-final-upload-btn').onclick = async function () {
+            const btn = this;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Хадгалж байна...';
+            for (let i = 0; i < exitCurrentFiles.length; i++) {
+                const fd = new FormData();
+                fd.append('image',     exitCurrentFiles[i]);
+                fd.append('exit_id',   exitActiveId);
+                fd.append('caption',   (document.getElementById(`exit-caption-${i}`) || {}).value || '');
+                fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+                try {
+                    const res  = await fetch("{% url 'upload_exit_image' %}", { method:'POST', body:fd });
+                    const data = await res.json();
+                    if (data.success) {
+                        const container = document.getElementById(`exit-img-container-${exitActiveId}`);
+                        const placeholder = container.querySelector('span.italic');
+                        if (placeholder) placeholder.remove();
+                        const safe = (data.caption||'').replace(/'/g,"\\'");
+                        container.insertAdjacentHTML('beforeend', `
+                            <div class="relative group" id="exit-img-wrapper-${data.image_id}">
+                                <img src="${data.image_url}"
+                                    onclick="showImageDetail('${data.image_url}','${safe}','${data.image_id}')"
+                                    class="h-10 w-10 rounded object-cover cursor-zoom-in border border-red-200 hover:scale-105 transition-transform">
+                                <button onclick="deleteExitImage('${data.image_id}')"
+                                    class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[8px] opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <i class="fa-solid fa-x"></i>
+                                </button>
+                            </div>`);
+                    }
+                } catch(e) { console.error(e); }
+            }
+            btn.disabled = false;
+            btn.innerHTML = 'ХАДГАЛАХ';
+            closeExitModal();
+        };
+
+        function deleteExitImage(imgId) {
+            if (!confirm('Зургийг устгах уу?')) return;
+            fetch(`/delete-exit-image/${imgId}/`, {
+                method: 'POST',
+                headers: { 'X-CSRFToken':'{{ csrf_token }}', 'X-Requested-With':'XMLHttpRequest' }
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    const el = document.getElementById(`exit-img-wrapper-${imgId}`);
                     if (el) el.remove();
                 }
             });

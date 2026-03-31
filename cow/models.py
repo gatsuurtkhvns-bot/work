@@ -452,7 +452,7 @@ def get_img_upload_path(instance, filename):
     return os.path.join('exits', f'cow_{cow_id}', f'record_{record_id}', filename) 
 
 class LivestockExitImage(models.Model):
-    record = models.ForeignKey(HealthRecord, related_name='exit_images', on_delete=models.CASCADE)
+    record  = models.ForeignKey(LivestockExit, related_name='exit_images', on_delete=models.CASCADE)
     image = models.ImageField(upload_to=get_img_upload_path) 
     caption = models.CharField(max_length=255, null=True, blank=True, verbose_name="Зургийн тайлбар")
 

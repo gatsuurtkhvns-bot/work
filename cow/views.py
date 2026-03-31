@@ -5,7 +5,7 @@ from django.db import transaction
 from django.db.models import Count, OuterRef, Subquery, Max, Value, CharField
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
-from .models import Cow, Breed, LivestockExit, Insemination, WeightLog, HerdMovement, HealthRecord, HealthRecordImage, Diagnosis, Vaccine, VaccinationRecord
+from .models import Cow, Breed, LivestockExit, LivestockExitImage, Insemination, WeightLog, HerdMovement, HealthRecord, HealthRecordImage, Diagnosis, Vaccine, VaccinationRecord
 from django.shortcuts import redirect, render, get_object_or_404
 from django.http import HttpResponse, JsonResponse
 from .filters import CowFilter
@@ -474,21 +474,13 @@ def add_vet_visit(request):
         discovered_date__range=[start_date, end_date] # Range ашиглах нь илүү найдвартай
     ).prefetch_related('health_images', 'cattle').order_by('cattle__birk', '-discovered_date')
 
-    # # 2. Хорогдлын бүртгэлүүд
-    # exit_records = LivestockExit.objects.filter(
-    #     date__range=[start_date, end_date]
-    # ).select_related('cow', 'approved_by_vet').order_by('-date')
-    # exit_records = LivestockExit.objects.filter(
-    #     date__range=[start_date, end_date]
-    # ).annotate(
-    #     record_type=Value('EXIT', output_field=CharField()),
-    #     status=Value('died', output_field=CharField()) # Status-ийг гараар оноох
-    # ).values(
-    #     'cow__birk', 'date', 'reason', 'document_no', 'record_type', 'status'
-    # )
+    # 3. Хорогдлын түүх (Акт гаргах товчтой)
+    exit_records = LivestockExit.objects.filter(
+        date__range=[start_date, end_date]
+    ).select_related('cow')
 
     # # 3. Хоёр хүснэгтийг нэгтгэх
-    records = records.union(exit_records).order_by('cattle__birk', '-discovered_date')
+    # records = records.union(exit_records).order_by('cattle__birk', '-discovered_date')
 
     # Өгөгдлийг Мал -> Онош -> Актууд гэж зохион байгуулах
     # grouped_data = defaultdict(lambda: defaultdict(list))
@@ -650,14 +642,95 @@ def update_record_status(request):
             return JsonResponse({'success': False, 'error': str(e)})
     return JsonResponse({'success': False, 'error': 'Invalid request'})
 
-def vet_visit_summary(request):
-    # Биркээр нь бүлэглэж, хамгийн сүүлийн эмчилгээний огноог авах
-    summary_records = HealthRecord.objects.values(
-        'cattle__birk', 
-        'cattle__id'
-    ).annotate(
-        visit_count=Count('id'),
-        last_visit=Max('discovered_date')
-    ).order_by('-last_visit')
+def print_mortality_act(request, exit_id):
+    """Хорогдлын актыг HTML-д харуулах (хэвлэх preview)"""
+    exit_record = get_object_or_404(LivestockExit.objects.select_related(
+        'cow', 'cow__herd', 'cow__breed', 'approved_by_vet', 'witness_malchin'
+    ).prefetch_related('exit_images'), id=exit_id)
+    last_health = HealthRecord.objects.filter(
+        cattle=exit_record.cow
+    ).select_related('diagnosis').order_by('-discovered_date').first()
 
-    return render(request, 'vet_visit_summary.html', {'summary_records': summary_records})
+    return render(request, 'docs/mortality_act.html', {
+        'exit':        exit_record,
+        'last_health': last_health,
+        'today':       date.today(),
+    })
+
+@login_required
+def exit_act_pdf(request, exit_id):
+    """Хорогдлын актыг PDF болгон татаж авах"""
+    exit_record = get_object_or_404(LivestockExit.objects.select_related(
+        'cow', 'cow__herd', 'cow__breed', 'approved_by_vet', 'witness_malchin'
+    ).prefetch_related('exit_images'), id=exit_id)
+    last_health = HealthRecord.objects.filter(
+        cattle=exit_record.cow
+    ).select_related('diagnosis').order_by('-discovered_date').first()
+
+    # xhtml2pdf ашиглан PDF үүсгэнэ
+    try:
+        from xhtml2pdf import pisa
+        from io import BytesIO
+        from django.template.loader import render_to_string
+
+        html_string = render_to_string('docs/mortality_act.html', {
+            'exit':        exit_record,
+            'last_health': last_health,
+            'today':       date.today(),
+            'pdf_mode':    True,
+        }, request=request)
+
+        buffer = BytesIO()
+        pisa_status = pisa.CreatePDF(html_string, dest=buffer, encoding='utf-8')
+
+        if pisa_status.err:
+            return HttpResponse("PDF үүсгэхэд алдаа гарлаа.", status=500)
+
+        buffer.seek(0)
+        filename = f"act_{exit_record.document_no}_{exit_record.date}.pdf"
+        response = HttpResponse(buffer, content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        return response
+
+    except ImportError:
+        # xhtml2pdf суулгаагүй бол HTML хуудас руу redirect
+        return redirect('print_mortality_act', exit_id=exit_id)
+
+@login_required
+def upload_exit_image(request):
+    """Хорогдлын актад зураг хавсаргах"""
+    if request.method == 'POST' and request.FILES.get('image'):
+        exit_id    = request.POST.get('exit_id')
+        caption    = request.POST.get('caption', '')
+        image_file = request.FILES.get('image')
+
+        try:
+            exit_record = LivestockExit.objects.get(id=exit_id)
+            new_img = LivestockExitImage.objects.create(
+                record  = exit_record,
+                image   = image_file,
+                caption = caption,
+            )
+            return JsonResponse({
+                'success':   True,
+                'image_url': new_img.image.url,
+                'image_id':  new_img.id,
+                'caption':   new_img.caption or '',
+            })
+        except LivestockExit.DoesNotExist:
+            return JsonResponse({'success': False, 'error': 'Акт олдсонгүй'})
+        except Exception as e:
+            return JsonResponse({'success': False, 'error': str(e)})
+
+    return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
+
+@login_required
+def delete_exit_image(request, img_id):
+    """Хорогдлын актын зургийг устгах"""
+    if request.method == 'POST':
+        img = get_object_or_404(LivestockExitImage, id=img_id)
+        if img.image and os.path.isfile(img.image.path):
+            os.remove(img.image.path)
+        img.delete()
+        return JsonResponse({'success': True})
+    return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
