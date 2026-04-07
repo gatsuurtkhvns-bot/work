@@ -37,14 +37,15 @@ urlpatterns = [
     path('bulk_edit_cows/', cowview.bulk_edit_cows, name='bulk_edit_cows'),
     path('mortality_dashboard/', cowview.mortality_dashboard, name='mortality_dashboard'),
     path('add_vet/', cowview.add_vet_visit, name='add_vet_visit'),
-    path('upload-health-image/', cowview.upload_quick_image, name='upload_quick_image'), # Зураг оруулах
+    # path('upload-health-image/', cowview.upload_quick_image, name='upload_quick_image'), # Зураг оруулах
     path('update_record_status/', cowview.update_record_status, name='update_record_status'),
-    path('delete-image/<int:img_id>/', cowview.delete_health_image, name='delete_health_image'),
-    path('update-image-caption/<int:img_id>/', cowview.update_image_caption, name='update_image_caption'),
+    # path('delete-image/<int:img_id>/', cowview.delete_health_image, name='delete_health_image'),
+    # path('update-image-caption/<int:img_id>/', cowview.update_image_caption, name='update_image_caption'),
     path('print_mortality_act/<int:exit_id>/', cowview.print_mortality_act, name='print_mortality_act'),
     path('exit_act_pdf/<int:exit_id>/', cowview.exit_act_pdf, name='exit_act_pdf'),
-    path('upload_exit_image/', cowview.upload_exit_image, name='upload_exit_image'),
-    path('delete_exit_image/<int:img_id>/', cowview.delete_exit_image, name='delete_exit_image'),
+    # path('upload_exit_image/', cowview.upload_exit_image, name='upload_exit_image'),
+    # path('delete_exit_image/<int:img_id>/', cowview.delete_exit_image, name='delete_exit_image'),
+    path('universal-image-handler/<str:action>/', cowview.universal_image_handler, name='universal_image_handler'),
     path('', include('cow.urls')),
     path('', cowview.dashboard_view, name='dashboard'), # Нүүр хуудас
 ] 

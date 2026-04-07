@@ -446,7 +446,7 @@ class LivestockExit(models.Model):
 
 def get_img_upload_path(instance, filename):
     # instance нь HealthRecordImage-ийн объект байна
-    cow_id = instance.record.cattle.id
+    cow_id = instance.record.cow.id
     record_id = instance.record.id
     # Зам: exits/cow_12/record_45/image_name.jpg
     return os.path.join('exits', f'cow_{cow_id}', f'record_{record_id}', filename) 

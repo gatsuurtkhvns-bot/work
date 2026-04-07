@@ -369,9 +369,9 @@
                                                                     {% for img in history.health_images.all %}
                                                                         <div class="relative group" id="img-wrapper-{{ img.id }}">
                                                                             <img src="{{ img.image.url }}" 
-                                                                                onclick="showImageDetail('{{ img.image.url }}', '{{ img.caption|escapejs }}', '{{ img.id }}')"
+                                                                                onclick="showImageDetail('{{ img.image.url }}', '{{ img.caption|escapejs }}', '{{ img.id }}', 'health')"
                                                                                 class="h-12 w-12 rounded object-cover cursor-zoom-in border border-gray-200 hover:scale-105 transition-transform">
-                                                                            <button onclick="deleteImage('{{ img.id }}')" class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[8px] opacity-0 group-hover:opacity-100 transition-opacity">
+                                                                            <button onclick="manageImage('delete', '{{ img.id }}', 'health')" class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[8px] opacity-0 group-hover:opacity-100 transition-opacity">
                                                                                 <i class="fa-solid fa-x"></i>
                                                                             </button>
                                                                         </div>
@@ -386,7 +386,7 @@
                                                                     <i class="fa-solid fa-plus"></i>
                                                                 </span>
                                                                 <input type="file" class="hidden" accept="image/*" multiple 
-                                                                    onchange="handleQuickUpload(this, '{{ history.id }}')">
+                                                                   onchange="manageImage('upload', this, 'health', '{{ history.id }}')">
                                                             </label>
                                                         </div>
                                                         <div class="flex items-left gap-2">
@@ -450,68 +450,69 @@
                                 </thead>
                                 <tbody class="bg-white divide-y divide-red-50">
                                     {% for exit in exit_records %}
-                                    <tr class="hover:bg-red-50/40 transition-colors">
-                                        <td class="px-5 py-3">
-                                            <span class="font-black text-red-800">#{{ exit.cow.birk }}</span>
-                                            <div class="text-[10px] text-gray-400">{{ exit.cow.chip|default:"Чипгүй" }}</div>
-                                        </td>
-                                        <td class="px-5 py-3">
-                                            <span class="text-[10px] font-bold px-2 py-1 rounded-full
-                                                {% if exit.exit_type == 'DEATH' %}bg-red-100 text-red-700
-                                                {% elif exit.exit_type == 'SLAUGHTER' %}bg-gray-100 text-gray-700
-                                                {% elif exit.exit_type == 'SALE' %}bg-blue-100 text-blue-700
-                                                {% else %}bg-yellow-100 text-yellow-700{% endif %}">
-                                                {{ exit.get_exit_type_display }}
-                                            </span>
-                                        </td>
-                                        <td class="px-5 py-3 text-xs text-gray-600 max-w-[180px]">
-                                            <div class="truncate" title="{{ exit.reason }}">{{ exit.reason|default:"—" }}</div>
-                                            <div class="text-[10px] text-gray-400 font-mono mt-0.5">{{ exit.document_no }}</div>
-                                        </td>
-                                        <td class="px-5 py-3 text-xs text-gray-600">
-                                            {{ exit.approved_by_vet.get_full_name|default:exit.approved_by_vet.username|default:"—" }}
-                                        </td>
-                                        <td class="px-5 py-3 text-sm text-gray-600">{{ exit.date|date:"Y.m.d" }}</td>
-                                        <td class="px-5 py-3">
-                                            <div class="flex justify-center items-center gap-1 flex-wrap">
-                                                <div id="exit-img-container-{{ exit.id }}" class="flex gap-1">
-                                                    {% for img in exit.exit_images.all %}
-                                                    <div class="relative group" id="exit-img-wrapper-{{ img.id }}">
-                                                        <img src="{{ img.image.url }}"
-                                                            onclick="showImageDetail('{{ img.image.url }}', '{{ img.caption|escapejs }}', '{{ img.id }}')"
-                                                            class="h-10 w-10 rounded object-cover cursor-zoom-in border border-red-200 hover:scale-105 transition-transform">
-                                                        <button onclick="deleteExitImage('{{ img.id }}')"
-                                                            class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[8px] opacity-0 group-hover:opacity-100 transition-opacity">
-                                                            <i class="fa-solid fa-x"></i>
-                                                        </button>
+                                        <tr class="hover:bg-red-50/40 transition-colors">
+                                            <td class="px-5 py-3">
+                                                <span class="font-black text-red-800">#{{ exit.cow.birk }}</span>
+                                                <div class="text-[10px] text-gray-400">{{ exit.cow.chip|default:"Чипгүй" }}</div>
+                                            </td>
+                                            <td class="px-5 py-3">
+                                                <span class="text-[10px] font-bold px-2 py-1 rounded-full
+                                                    {% if exit.exit_type == 'DEATH' %}bg-red-100 text-red-700
+                                                    {% elif exit.exit_type == 'SLAUGHTER' %}bg-gray-100 text-gray-700
+                                                    {% elif exit.exit_type == 'SALE' %}bg-blue-100 text-blue-700
+                                                    {% else %}bg-yellow-100 text-yellow-700{% endif %}">
+                                                    {{ exit.get_exit_type_display }}
+                                                </span>
+                                            </td>
+                                            <td class="px-5 py-3 text-xs text-gray-600 max-w-[180px]">
+                                                <div class="truncate" title="{{ exit.reason }}">{{ exit.reason|default:"—" }}</div>
+                                                <div class="text-[10px] text-gray-400 font-mono mt-0.5">{{ exit.document_no }}</div>
+                                            </td>
+                                            <td class="px-5 py-3 text-xs text-gray-600">
+                                                {{ exit.approved_by_vet.get_full_name|default:exit.approved_by_vet.username|default:"—" }}
+                                            </td>
+                                            <td class="px-5 py-3 text-sm text-gray-600">{{ exit.date|date:"Y.m.d" }}</td>
+                                            <td class="px-5 py-3">
+                                                <div class="flex justify-center items-center gap-1 flex-wrap">
+                                                    <div id="exit-img-container-{{ exit.id }}" class="flex gap-1">
+                                                        {% for img in exit.exit_images.all %}
+                                                        <div class="relative group" id="exit-img-wrapper-{{ img.id }}">
+                                                            <img src="{{ img.image.url }}"
+                                                                onclick="showImageDetail('{{ img.image.url }}', '{{ img.caption|escapejs }}', '{{ img.id }}', 'exit')"
+                                                                class="h-10 w-10 rounded object-cover cursor-zoom-in border border-red-200 hover:scale-105 transition-transform">
+                                                            <button onclick="manageImage('delete', '{{ img.id }}', 'exit')"
+                                                                id="btn-delete-{{ img.id }}"
+                                                                class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[8px] opacity-0 group-hover:opacity-100 transition-opacity">
+                                                                <i class="fa-solid fa-x"></i>
+                                                            </button>
+                                                        </div>
+                                                        {% empty %}
+                                                            <span class="text-gray-400 text-[10px] italic">Зураггүй</span>
+                                                        {% endfor %}
                                                     </div>
-                                                    {% empty %}
-                                                    <span class="text-gray-400 text-[10px] italic">Зураггүй</span>
-                                                    {% endfor %}
+                                                    <label class="cursor-pointer ml-1">
+                                                        <span class="bg-red-50 text-red-500 border border-red-100 hover:bg-red-500 hover:text-white px-2 py-1.5 rounded-lg text-[10px] font-bold transition-all">
+                                                            <i class="fa-solid fa-plus"></i>
+                                                        </span>
+                                                        <input type="file" class="hidden" accept="image/*" multiple
+                                                            onchange="manageImage('upload', this, 'exit', '{{ exit.id }}')">
+                                                    </label>
                                                 </div>
-                                                <label class="cursor-pointer ml-1">
-                                                    <span class="bg-red-50 text-red-500 border border-red-100 hover:bg-red-500 hover:text-white px-2 py-1.5 rounded-lg text-[10px] font-bold transition-all">
-                                                        <i class="fa-solid fa-plus"></i>
-                                                    </span>
-                                                    <input type="file" class="hidden" accept="image/*" multiple
-                                                        onchange="handleExitImageUpload(this, '{{ exit.id }}')">
-                                                </label>
-                                            </div>
-                                        </td>
-                                        <td class="px-5 py-3 text-center">
-                                            <a href="{% url 'exit_act_pdf' exit.id %}"
-                                               class="inline-flex items-center gap-1 bg-gray-800 hover:bg-gray-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm">
-                                                <i class="fa-solid fa-file-pdf text-red-300"></i> PDF
-                                            </a>
-                                        </td>
-                                    </tr>
+                                            </td>
+                                            <td class="px-5 py-3 text-center">
+                                                <a href="{% url 'exit_act_pdf' exit.id %}"
+                                                class="inline-flex items-center gap-1 bg-gray-800 hover:bg-gray-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm">
+                                                    <i class="fa-solid fa-file-pdf text-red-300"></i> PDF
+                                                </a>
+                                            </td>
+                                        </tr>
                                     {% empty %}
-                                    <tr>
-                                        <td colspan="7" class="px-6 py-8 text-center text-gray-400">
-                                            <i class="fa-solid fa-skull text-3xl mb-2 block opacity-20"></i>
-                                            Сонгосон хугацаанд хорогдлын бүртгэл олдсонгүй
-                                        </td>
-                                    </tr>
+                                        <tr>
+                                            <td colspan="7" class="px-6 py-8 text-center text-gray-400">
+                                                <i class="fa-solid fa-skull text-3xl mb-2 block opacity-20"></i>
+                                                Сонгосон хугацаанд хорогдлын бүртгэл олдсонгүй
+                                            </td>
+                                        </tr>
                                     {% endfor %}
                                 </tbody>
                             </table>
@@ -616,17 +617,17 @@
                             </thead>
                             <tbody class="bg-white divide-y divide-gray-50">
                                 {% for rec in vaccinated_records %}
-                                <tr class="hover:bg-green-50/50">
-                                <td class="px-4 py-2 font-black text-blue-900">#{{ rec.cattle.birk }}</td>
-                                <td class="px-4 py-2">
-                                    <span class="bg-green-100 text-green-800 text-xs font-bold px-2 py-0.5 rounded-lg">{{ rec.vaccine.name }}</span>
-                                </td>
-                                <td class="px-4 py-2 text-gray-600">{{ rec.cattle.herd.name|default:"—" }}</td>
-                                <td class="px-4 py-2 text-gray-600">{{ rec.discovered_date|date:"Y.m.d" }}</td>
-                                <td class="px-4 py-2 text-gray-400 text-xs truncate max-w-[160px]">{{ rec.vet_notes|default:"—" }}</td>
-                                </tr>
+                                    <tr class="hover:bg-green-50/50">
+                                    <td class="px-4 py-2 font-black text-blue-900">#{{ rec.cattle.birk }}</td>
+                                    <td class="px-4 py-2">
+                                        <span class="bg-green-100 text-green-800 text-xs font-bold px-2 py-0.5 rounded-lg">{{ rec.vaccine.name }}</span>
+                                    </td>
+                                    <td class="px-4 py-2 text-gray-600">{{ rec.cattle.herd.name|default:"—" }}</td>
+                                    <td class="px-4 py-2 text-gray-600">{{ rec.discovered_date|date:"Y.m.d" }}</td>
+                                    <td class="px-4 py-2 text-gray-400 text-xs truncate max-w-[160px]">{{ rec.vet_notes|default:"—" }}</td>
+                                    </tr>
                                 {% empty %}
-                                <tr><td colspan="5" class="px-4 py-6 text-center text-gray-400 text-xs">Бүртгэл олдсонгүй</td></tr>
+                                    <tr><td colspan="5" class="px-4 py-6 text-center text-gray-400 text-xs">Бүртгэл олдсонгүй</td></tr>
                                 {% endfor %}
                             </tbody>
                             </table>
@@ -654,29 +655,29 @@
                             </thead>
                             <tbody class="bg-white divide-y divide-gray-50">
                                 {% for rec in illness_records %}
-                                <tr class="hover:bg-orange-50/50">
-                                <td class="px-4 py-2">
-                                    <span class="font-black text-blue-900">#{{ rec.cattle.birk }}</span>
-                                    <div class="text-[10px] text-gray-400">{{ rec.cattle.herd.name|default:"" }}</div>
-                                </td>
-                                <td class="px-4 py-2">
-                                    <span class="bg-orange-100 text-orange-800 text-xs font-bold px-2 py-0.5 rounded-lg">{{ rec.diagnosis.name }}</span>
-                                </td>
-                                <td class="px-4 py-2 text-xs text-gray-500 max-w-[120px] truncate" title="{{ rec.symptoms }}">{{ rec.symptoms|default:"—" }}</td>
-                                <td class="px-4 py-2 text-xs text-gray-500 max-w-[120px] truncate" title="{{ rec.treatment }}">{{ rec.treatment|default:"—" }}</td>
-                                <td class="px-4 py-2 text-center">
-                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full
-                                    {% if rec.status == 'recovered' %}bg-green-100 text-green-700
-                                    {% elif rec.status == 'died' %}bg-red-100 text-red-700
-                                    {% elif rec.status == 'quarantine' %}bg-purple-100 text-purple-700
-                                    {% else %}bg-orange-100 text-orange-700{% endif %}">
-                                    {{ rec.get_status_display }}
-                                    </span>
-                                </td>
-                                <td class="px-4 py-2 text-gray-600">{{ rec.discovered_date|date:"Y.m.d" }}</td>
-                                </tr>
+                                    <tr class="hover:bg-orange-50/50">
+                                    <td class="px-4 py-2">
+                                        <span class="font-black text-blue-900">#{{ rec.cattle.birk }}</span>
+                                        <div class="text-[10px] text-gray-400">{{ rec.cattle.herd.name|default:"" }}</div>
+                                    </td>
+                                    <td class="px-4 py-2">
+                                        <span class="bg-orange-100 text-orange-800 text-xs font-bold px-2 py-0.5 rounded-lg">{{ rec.diagnosis.name }}</span>
+                                    </td>
+                                    <td class="px-4 py-2 text-xs text-gray-500 max-w-[120px] truncate" title="{{ rec.symptoms }}">{{ rec.symptoms|default:"—" }}</td>
+                                    <td class="px-4 py-2 text-xs text-gray-500 max-w-[120px] truncate" title="{{ rec.treatment }}">{{ rec.treatment|default:"—" }}</td>
+                                    <td class="px-4 py-2 text-center">
+                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full
+                                        {% if rec.status == 'recovered' %}bg-green-100 text-green-700
+                                        {% elif rec.status == 'died' %}bg-red-100 text-red-700
+                                        {% elif rec.status == 'quarantine' %}bg-purple-100 text-purple-700
+                                        {% else %}bg-orange-100 text-orange-700{% endif %}">
+                                        {{ rec.get_status_display }}
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-2 text-gray-600">{{ rec.discovered_date|date:"Y.m.d" }}</td>
+                                    </tr>
                                 {% empty %}
-                                <tr><td colspan="6" class="px-4 py-6 text-center text-gray-400 text-xs">Бүртгэл олдсонгүй</td></tr>
+                                    <tr><td colspan="6" class="px-4 py-6 text-center text-gray-400 text-xs">Бүртгэл олдсонгүй</td></tr>
                                 {% endfor %}
                             </tbody>
                             </table>
@@ -739,217 +740,11 @@
     </div><!-- /block content -->
 
     <script>
-        let currentFiles = []; 
-        let activeRecordId = null;
+        // let currentFiles = []; 
+        // let activeRecordId = null;
         let selectedCowIds = JSON.parse(localStorage.getItem('selectedCowIds')) || [];
-
-        // --- ЗУРАГ УДИРДАХ ХЭСЭГ ---
-        function handleQuickUpload(input, recordId) {
-            const files = Array.from(input.files);
-            if (files.length === 0) return;
-
-            activeRecordId = recordId;
-            currentFiles = files;
-            
-            const modalList = document.getElementById('modal-image-list');
-            modalList.innerHTML = ''; 
-
-            files.forEach((file, index) => {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    const html = `
-                        <div class="flex items-center space-x-4 bg-gray-50 p-4 rounded-2xl border border-gray-100">
-                            <img src="${e.target.result}" class="w-20 h-20 object-cover rounded-xl shadow-md">
-                            <div class="flex-1">
-                                <label class="block text-xs font-bold text-gray-400 mb-1 uppercase">Зургийн тайлбар #${index + 1}</label>
-                                <input type="text" id="caption-${index}" 
-                                    class="w-full rounded-xl border-gray-200 focus:ring-blue-500 focus:border-blue-500 py-2 text-sm" 
-                                    placeholder="Тайбараа бичнэ үү...">
-                            </div>
-                        </div>
-                    `;
-                    modalList.insertAdjacentHTML('beforeend', html);
-                };
-                reader.readAsDataURL(file);
-            });
-
-            document.getElementById('image-modal').classList.remove('hidden');
-            input.value = ''; 
-        }
-
-        function closeImageModal() {
-            document.getElementById('image-modal').classList.add('hidden');
-            currentFiles = [];
-        }
-
-        document.getElementById('final-upload-btn').onclick = async function() {
-            const btn = this;
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ХАДГАЛЖ БАЙНА...';
-
-            for (let i = 0; i < currentFiles.length; i++) {
-                const formData = new FormData();
-                const captionValue = document.getElementById(`caption-${i}`).value;
-                
-                formData.append('image', currentFiles[i]);
-                formData.append('record_id', activeRecordId);
-                formData.append('caption', captionValue);
-                formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
-
-                try {
-                    const response = await fetch("{% url 'upload_quick_image' %}", {
-                        method: 'POST',
-                        body: formData,
-                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
-                    });
-                    const data = await response.json();
-
-                    if (data.success) {
-                        updateUIAfterUpload(activeRecordId, data.image_url, data.image_id, data.caption);
-                    }
-                } catch (error) {
-                    console.error('Upload error:', error);
-                }
-            }
-
-            btn.disabled = false;
-            btn.innerHTML = 'БҮГДИЙГ ХАДГАЛАХ';
-            closeImageModal();
-        };
-
-        function updateUIAfterUpload(recordId, imageUrl, imageId, caption) {
-            const container = document.getElementById(`img-container-${recordId}`);
-            const safeCaption = caption ? caption.replace(/'/g, "\\'") : '';
-            
-            const newImgHtml = `
-                <div class="relative group" id="img-wrapper-${imageId}">
-                    <img src="${imageUrl}" 
-                        title="${safeCaption}"
-                        class="inline-block h-10 w-10 rounded-full ring-2 ring-white object-cover shadow-sm transition-transform group-hover:scale-110 cursor-pointer"
-                        onclick="showImageDetail('${imageUrl}', '${safeCaption}', '${imageId}')">
-                    
-                    <button onclick="deleteImage('${imageId}')" 
-                            class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[10px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                        <i class="fa-solid fa-xmark"></i>
-                    </button>
-                </div>
-            `;
-            
-            const placeholder = container.querySelector('span.italic');
-            if (placeholder) {
-                container.innerHTML = newImgHtml;
-            } else {
-                container.insertAdjacentHTML('beforeend', newImgHtml);
-            }
-        }
-
-        function deleteImage(imgId) {
-            if (!confirm('Энэ зургийг устгах уу?')) return;
-
-            fetch(`/delete-image/${imgId}/`, {
-                method: 'POST',
-                headers: {
-                    'X-CSRFToken': '{{ csrf_token }}',
-                    'X-Requested-With': 'XMLHttpRequest'
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    const el = document.getElementById(`img-wrapper-${imgId}`);
-                    if (el) el.remove();
-                }
-            });
-        }
-
-        // ── Хорогдлын актын зураг ────────────────────────────────
-        let exitCurrentFiles = [];
-        let exitActiveId = null;
-
-        function handleExitImageUpload(input, exitId) {
-            const files = Array.from(input.files);
-            if (!files.length) return;
-            exitActiveId = exitId;
-            exitCurrentFiles = files;
-            const list = document.getElementById('exit-modal-image-list');
-            list.innerHTML = '';
-            files.forEach((file, i) => {
-                const reader = new FileReader();
-                reader.onload = e => {
-                    list.insertAdjacentHTML('beforeend', `
-                        <div class="flex items-center gap-3 bg-gray-50 p-3 rounded-xl border border-gray-100">
-                            <img src="${e.target.result}" class="w-16 h-16 object-cover rounded-lg shadow-sm">
-                            <div class="flex-1">
-                                <label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Тайлбар #${i+1}</label>
-                                <input type="text" id="exit-caption-${i}"
-                                    class="w-full rounded-lg border-gray-200 text-sm py-1.5 px-2"
-                                    placeholder="Зургийн тайлбар...">
-                            </div>
-                        </div>`);
-                };
-                reader.readAsDataURL(file);
-            });
-            document.getElementById('exit-image-modal').classList.remove('hidden');
-            input.value = '';
-        }
-
-        function closeExitModal() {
-            document.getElementById('exit-image-modal').classList.add('hidden');
-            exitCurrentFiles = [];
-        }
-
-        document.getElementById('exit-final-upload-btn').onclick = async function () {
-            const btn = this;
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Хадгалж байна...';
-            for (let i = 0; i < exitCurrentFiles.length; i++) {
-                const fd = new FormData();
-                fd.append('image',     exitCurrentFiles[i]);
-                fd.append('exit_id',   exitActiveId);
-                fd.append('caption',   (document.getElementById(`exit-caption-${i}`) || {}).value || '');
-                fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
-                try {
-                    const res  = await fetch("{% url 'upload_exit_image' %}", { method:'POST', body:fd });
-                    const data = await res.json();
-                    if (data.success) {
-                        const container = document.getElementById(`exit-img-container-${exitActiveId}`);
-                        const placeholder = container.querySelector('span.italic');
-                        if (placeholder) placeholder.remove();
-                        const safe = (data.caption||'').replace(/'/g,"\\'");
-                        container.insertAdjacentHTML('beforeend', `
-                            <div class="relative group" id="exit-img-wrapper-${data.image_id}">
-                                <img src="${data.image_url}"
-                                    onclick="showImageDetail('${data.image_url}','${safe}','${data.image_id}')"
-                                    class="h-10 w-10 rounded object-cover cursor-zoom-in border border-red-200 hover:scale-105 transition-transform">
-                                <button onclick="deleteExitImage('${data.image_id}')"
-                                    class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[8px] opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <i class="fa-solid fa-x"></i>
-                                </button>
-                            </div>`);
-                    }
-                } catch(e) { console.error(e); }
-            }
-            btn.disabled = false;
-            btn.innerHTML = 'ХАДГАЛАХ';
-            closeExitModal();
-        };
-
-        function deleteExitImage(imgId) {
-            if (!confirm('Зургийг устгах уу?')) return;
-            fetch(`/delete-exit-image/${imgId}/`, {
-                method: 'POST',
-                headers: { 'X-CSRFToken':'{{ csrf_token }}', 'X-Requested-With':'XMLHttpRequest' }
-            })
-            .then(r => r.json())
-            .then(data => {
-                if (data.success) {
-                    const el = document.getElementById(`exit-img-wrapper-${imgId}`);
-                    if (el) el.remove();
-                }
-            });
-        }
-
-        function showImageDetail(url, caption, imgId) {
+       
+        function showImageDetail(url, caption, imgId, ctype) {
             const modal = document.createElement('div');
             modal.id = "detail-modal";
             modal.className = "fixed inset-0 z-[60] flex items-center justify-center bg-black bg-opacity-90 p-4";
@@ -967,7 +762,7 @@
                             <button onclick="document.getElementById('detail-modal').remove()" 
                                     class="flex-1 px-4 py-2 text-gray-500 font-bold hover:bg-gray-100 rounded-xl transition-all text-sm">Хаах</button>
                             <button id="save-caption-btn" 
-                                    onclick="saveNewCaption('${imgId}')"
+                                    onclick="saveAndCloseModal('${imgId}', '${ctype}')"
                                     class="flex-1 px-4 py-2 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 shadow-md transition-all text-sm">
                                 Хадгалах
                             </button>
@@ -978,42 +773,14 @@
             document.body.appendChild(modal);
         }
 
-        async function saveNewCaption(imgId) {
-            const newCaption = document.getElementById('edit-caption-input').value;
-            const btn = document.getElementById('save-caption-btn');
+        // Модал доторх хадгалах товчлуур дээр ашиглах туслах функц
+        function saveAndCloseModal(imgId, ctype) {
+            // 1. Нэгдсэн manageImage функцийг дуудаж баазад хадгална
+            manageImage('update_caption', imgId, ctype);
             
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
-
-            const formData = new FormData();
-            formData.append('caption', newCaption);
-            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
-
-            try {
-                const response = await fetch(`/update-image-caption/${imgId}/`, {
-                    method: 'POST',
-                    body: formData,
-                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
-                });
-                const data = await response.json();
-
-                if (data.success) {
-                    const imgWrapper = document.getElementById(`img-wrapper-${imgId}`);
-                    if (imgWrapper) {
-                        const imgElement = imgWrapper.querySelector('img');
-                        imgElement.title = data.caption;
-                        const imgUrl = imgElement.src;
-                        imgElement.setAttribute('onclick', `showImageDetail('${imgUrl}', '${data.caption.replace(/'/g, "\\'")}', '${imgId}')`);
-                    }
-                    document.getElementById('detail-modal').remove();
-                }
-            } catch (error) {
-                console.error('Update error:', error);
-                alert("Хадгалахад алдаа гарлаа.");
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = 'Хадгалах';
-            }
+            // // 2. Модалыг хаана
+            // const modal = document.getElementById('detail-modal');
+            // if (modal) modal.remove();
         }
 
         // --- МАЛ СОНГОХ БОЛОН ХАЙЛТЫН ХЭСЭГ ---
@@ -1253,7 +1020,185 @@
             }
         }
     
+        async function manageImage(action, imgIdOrInput, ctype, recordId = null) {
+            // let url = "{% url 'universal_image_handler' 'ACTION_PLACEHOLDER' %}";
+            // url = url.replace('ACTION_PLACEHOLDER', action);
+            // let formData = new FormData();
+            // formData.append('ctype', ctype);
+
+            // // --- УСТГАХ ҮЙЛДЭЛ ---
+            // if (action === 'delete') {
+            //     if (!confirm('Зургийг устгах уу?')) return;
+            //     formData.append('img_id', imgIdOrInput);
+            // } 
+            // // --- ТАЙЛБАР ЗАСАХ ҮЙЛДЭЛ ---
+            // else if (action === 'update_caption') {
+            //     const newCaption = document.getElementById('edit-caption-input').value;
+            //     const btn = document.getElementById('save-caption-btn');
+            //     btn.disabled = true;
+            //     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+
+            //     const caption = document.getElementById(`${ctype}-caption-${imgIdOrInput}`).value;
+            //     formData.append('img_id', imgIdOrInput);
+            //     formData.append('caption', newCaption);
+            // }
+            // // --- ШИНЭЭР ХАДГАЛАХ (UPLOAD) ҮЙЛДЭЛ ---
+            // else if (action === 'upload') {
+            //     // imgIdOrInput нь энэ тохиолдолд <input type="file">-ийн утга байна
+            //     const files = imgIdOrInput.files;
+            //     if (!files.length) return;
+                
+            //     formData.append('image', files[0]); // Нэг нэгээр нь илгээнэ гэж тооцов
+            //     formData.append('record_id', recordId);
+            //     formData.append('caption', 'Шинэ зураг');
+            // }
+
+            // try {
+            //     const res = await fetch(url, {
+            //         method: 'POST',
+            //         headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': '{{ csrf_token }}' },
+            //         body: formData
+            //     });
+            //     const data = await res.json();
+
+            //     if (data.success) {
+            //         if (action === 'delete') document.getElementById(`${ctype}-img-wrapper-${imgIdOrInput}`).remove();
+            //         if (action === 'upload') {
+            //             // Шинээр нэмэгдсэн зургийг UI дээр зурах (Таны insertAdjacentHTML код)
+            //             renderNewImage(data, ctype);
+            //         }
+            //         if (action === 'update_caption'){ 
+            //             const imgWrapper = document.getElementById(`img-wrapper-${imgId}`);
+            //             if (imgWrapper) {
+            //                 const imgElement = imgWrapper.querySelector('img');
+            //                 imgElement.title = data.caption;
+            //                 const imgUrl = imgElement.src;
+            //                 imgElement.setAttribute('onclick', `showImageDetail('${imgUrl}', '${data.caption.replace(/'/g, "\\'")}', '${imgId}')`);
+            //             }
+            //             document.getElementById('detail-modal').remove();
+
+            //             alert('Хадгалагдлаа');
+            //         }
+            //     } else {
+            //         alert("Алдаа: " + data.error);
+            //     }
+            // } catch (e) { console.error(e); }
+            
+            const BASE_URL = "{% url 'universal_image_handler' 'ACTION_PLACEHOLDER' %}";
+
+            // ── УСТГАХ ──────────────────────────────────────────────
+            if (action === 'delete') {
+                if (!confirm('Зургийг устгах уу?')) return;
+                const fd = new FormData();
+                fd.append('ctype', ctype);
+                fd.append('img_id', imgIdOrInput);
+                fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+                try {
+                    const res  = await fetch(BASE_URL.replace('ACTION_PLACEHOLDER', 'delete'), { method: 'POST', body: fd });
+                    const data = await res.json();
+                    if (data.success) {
+                        // health → img-wrapper-ID, exit → exit-img-wrapper-ID
+                        const prefix  = ctype === 'health' ? 'img-wrapper' : 'exit-img-wrapper';
+                        const wrapper = document.getElementById(`${prefix}-${imgIdOrInput}`);
+                        if (wrapper) wrapper.remove();
+                    } else {
+                        alert('Устгахад алдаа: ' + (data.error || ''));
+                    }
+                } catch (e) { console.error(e); }
+
+            // ── ТАЙЛБАР ЗАСАХ ───────────────────────────────────────
+            } else if (action === 'update_caption') {
+                const imgId     = imgIdOrInput;
+                const captionEl = document.getElementById('edit-caption-input');
+                const saveBtn   = document.getElementById('save-caption-btn');
+                if (!captionEl) return;
+                const newCaption = captionEl.value;
+
+                saveBtn.disabled = true;
+                saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+
+                const fd = new FormData();
+                fd.append('ctype',   ctype);
+                fd.append('img_id',  imgId);
+                fd.append('caption', newCaption);
+                fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+                try {
+                    const res  = await fetch(BASE_URL.replace('ACTION_PLACEHOLDER', 'update_caption'), { method: 'POST', body: fd });
+                    const data = await res.json();
+                    if (data.success) {
+                        const prefix  = ctype === 'health' ? 'img-wrapper' : 'exit-img-wrapper';
+                        const wrapper = document.getElementById(`${prefix}-${imgId}`);
+                        if (wrapper) {
+                            const img = wrapper.querySelector('img');
+                            if (img) {
+                                const safeCaption = newCaption.replace(/'/g, "\\'");
+                                img.title = newCaption;
+                                img.setAttribute('onclick', `showImageDetail('${img.src}', '${safeCaption}', '${imgId}', '${ctype}')`);
+                            }
+                        }
+                        const modal = document.getElementById('detail-modal');
+                        if (modal) modal.remove();
+                    } else {
+                        alert('Хадгалахад алдаа: ' + (data.error || ''));
+                    }
+                } catch (e) {
+                    console.error(e);
+                } finally {
+                    saveBtn.disabled = false;
+                    saveBtn.innerHTML = 'Хадгалах';
+                }
+
+            // ── ОЛОН ЗУРАГ НЭГЭН ЗЭРЭГ UPLOAD ──────────────────────
+            } else if (action === 'upload') {
+                const fileInput = imgIdOrInput;
+                const files     = Array.from(fileInput.files);
+                if (!files.length) return;
+
+                const containerPrefix = ctype === 'health' ? 'img-container' : 'exit-img-container';
+                const container = document.getElementById(`${containerPrefix}-${recordId}`);
+                const wrapperPrefix  = ctype === 'health' ? 'img-wrapper' : 'exit-img-wrapper';
+                const borderColor    = ctype === 'health' ? 'border-gray-200' : 'border-red-200';
+
+                for (const file of files) {
+                    const fd = new FormData();
+                    fd.append('ctype',     ctype);
+                    fd.append('record_id', recordId);
+                    fd.append('image',     file);
+                    fd.append('caption',   '');
+                    fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+                    try {
+                        const res  = await fetch(BASE_URL.replace('ACTION_PLACEHOLDER', 'upload'), { method: 'POST', body: fd });
+                        const data = await res.json();
+                        if (data.success && container) {
+                            const placeholder = container.querySelector('span.italic');
+                            if (placeholder) placeholder.remove();
+
+                            const safeCaption = (data.caption || '').replace(/'/g, "\\'");
+                            const div = document.createElement('div');
+                            div.className = 'relative group';
+                            div.id = `${wrapperPrefix}-${data.image_id}`;
+                            div.innerHTML = `
+                                <img src="${data.image_url}"
+                                    title="${safeCaption}"
+                                    onclick="showImageDetail('${data.image_url}', '${safeCaption}', '${data.image_id}', '${ctype}')"
+                                    class="h-10 w-10 rounded object-cover cursor-zoom-in border ${borderColor} hover:scale-105 transition-transform">
+                                <button onclick="manageImage('delete', '${data.image_id}', '${ctype}')"
+                                    class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-[8px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                    <i class="fa-solid fa-x"></i>
+                                </button>`;
+                            container.appendChild(div);
+                        } else if (!data.success) {
+                            alert('Зураг хадгалахад алдаа: ' + (data.error || ''));
+                        }
+                    } catch (e) { console.error(e); }
+                }
+                fileInput.value = '';
+            }
+        }
     </script>
+
     <script>
         // 1. JSON өгөгдлийг найдвартай авах (|default:"[]" нэмэх нь JS алдаанаас сэргийлнэ)
         const diagnosisData = {{ diagnosis_json|safe|default:"[]" }};

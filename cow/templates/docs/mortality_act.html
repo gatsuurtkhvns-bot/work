@@ -404,4 +404,12 @@
 
     </div>
     </body>
+    <script>
+        // PDF mode эсвэл auto_print=True үед хуудас нээгдмэгц print dialog нээнэ
+        {% if auto_print or pdf_mode %}
+        window.addEventListener('load', function () {
+            setTimeout(function () { window.print(); }, 400);
+        });
+        {% endif %}
+    </script>
 </html>

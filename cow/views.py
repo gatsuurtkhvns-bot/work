@@ -28,7 +28,7 @@ def import_cattle_excel(request):
         excel_file = request.FILES['excel_file']
         wb = openpyxl.load_workbook(excel_file)
         sheet = wb.active
-        
+
         try:
             with transaction.atomic():
                 for row_idx, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
@@ -36,7 +36,7 @@ def import_cattle_excel(request):
                     chip_val = row[1]
                     chip_val_str = str(chip_val) if chip_val else ""
                     is_not_chipped = "Чиплээгүй" in chip_val_str
-                    
+
                     # Хэрэв "Чиплээгүй" гэсэн утгатай бол chip_val-г None болгоно
                     chip_val = None if is_not_chipped or not chip_val else chip_val
                     cow = None
@@ -55,7 +55,7 @@ def import_cattle_excel(request):
                                 # Өмнө нь чипгүй байсан бол одоо чипийг нь шинэчилнэ (Төл чиплэх үед)
                                 if not cow.chip and chip_val:
                                     cow.chip = chip_val
-                        
+
                             # Бусад мэдээллийг шинэчлэх
                             cow.breed = Breed.objects.get(name=row[2])
                             cow.gender = row[3]
@@ -77,13 +77,13 @@ def dashboard(request):
     # 1. Нэвтэрсэн малчны хариуцаж буй сүргүүдийг авах
     # 'herds' нь Herd модел дээрх Users-тэй холбогдсон related_name
     my_herds = request.user.herds.all()
-    
+
     # 2. Тухайн сүргүүдэд харьяалагдах бүх үхэрнүүдийг авах
     my_cattle = Cow.objects.filter(herd__in=my_herds).select_related('breed', 'color')
-    
+
     # 3. Өвчтэй байгаа малын тоог гаргах
     sick_count = sum(1 for cow in my_cattle if cow.is_currently_sick)
-    
+
     context = {
         'herds': my_herds,
         'cattle': my_cattle,
@@ -99,7 +99,7 @@ def changechip_view(request):
     query = request.GET.get('q', '').strip()
     search_type = request.GET.get('search_type', 'birk') # Default нь бирк
     cow = None
-    
+
     if query:
         cow = Cow.objects.filter(chip=query).first() if search_type == 'chip' else Cow.objects.filter(birk=query).first()
 
@@ -107,7 +107,7 @@ def changechip_view(request):
         # Хуучин утгуудыг хадгалж авах
         old_birk = cow.birk
         old_chip = cow.chip
-        
+
         # Шинэ утгуудыг авах
         new_birk = request.POST.get('birk').strip()
         new_chip = request.POST.get('chip').strip()
@@ -130,13 +130,13 @@ def changechip_view(request):
             return redirect(f"{request.path}?q={final_query}&search_type={search_type}")
         else:
             messages.info(request, "Өөрчлөлт хийгдсэнгүй.")
-            return redirect(f"{request.path}?q={query}&search_type={search_type}")            
+            return redirect(f"{request.path}?q={query}&search_type={search_type}")
     return render(request, 'changechip.html', {'cow': cow, 'query': query})
 
 def bulk_edit_cows(request):
     # Эхлээд бүх малаа авна. Хэрэв Cow.objects.all() хоосон бол хүснэгт хоосон байна.
     # data = request.GET.copy()
-    
+
     # 1. Суурь queryset: Зөвхөн хэвийн үхрүүд
     base_queryset = Cow.objects.filter(
         state__in=['хэвийн', 'хэвийн биш']
@@ -150,7 +150,7 @@ def bulk_edit_cows(request):
     # 3. Анх ороход удаан уншуулахгүй байх логик
     # Хэрэв ямар нэг шүүлтүүр сонгоогүй бол 0 настайг харуулна
     # has_filter = any(request.GET.get(key) for key in ['age', 'herd', 'gender', 'no_birk', 'is_pregnant', 'can_slaughter'])
-    # request.GET дотор эдгээр түлхүүрүүд байгаа бол (хоосон байсан ч хамаагүй) 
+    # request.GET дотор эдгээр түлхүүрүүд байгаа бол (хоосон байсан ч хамаагүй)
     # хэрэглэгч 'Хайх' товчийг дарсан гэсэн үг.
     search_keys = ['age', 'herd', 'gender', 'breed', 'no_birk', 'is_pregnant', 'can_slaughter']
     has_filter = any(key in request.GET for key in search_keys)
@@ -165,7 +165,7 @@ def bulk_edit_cows(request):
 
     # 5. Нийт шүүгдсэн датаны тоог авах
     total_count = cow_filter.qs.count()
-    
+
     # 1. Сүүлийн хээлтүүлгийн огноог Subquery-аар авах (Зөвхөн харах зорилгоор)
     latest_insem_sq = Insemination.objects.filter(
         cow=OuterRef('cattle_id') # WeightLog-оос Cow руу холбогдоно
@@ -185,11 +185,11 @@ def bulk_edit_cows(request):
         if formset.is_valid():
             # Хадгалахаас өмнө өөрчлөлтийг шалгахын тулд commit=False ашиглана
             instances = formset.save(commit=False)
-            
+
             for instance in instances:
                 # Баазад байгаа хуучин өгөгдлийг авах
                 old_instance = Cow.objects.get(pk=instance.pk)
-                
+
                 # Хэрэв сүрэг нь өөрчлөгдсөн байвал түүх хадгална
                 if old_instance.herd != instance.herd:
                     HerdMovement.objects.create(
@@ -197,12 +197,12 @@ def bulk_edit_cows(request):
                         from_herd=old_instance.herd,
                         to_herd=instance.herd
                     )
-                
+
                 instance.save() # Үндсэн мэдээллийг хадгалах
-            
+
             # Хэрэв устгах тохиолдол байвал (deletions)
-            formset.save_m2m() 
-            
+            formset.save_m2m()
+
             return redirect(request.get_full_path())
     else:
         formset = CowFormSet(queryset=cow_filter.qs)
@@ -212,13 +212,13 @@ def bulk_edit_cows(request):
         'formset': formset,
         'total_count': total_count,
     })
-    
+
     # # 4. Formset-ийг зөвхөн шүүгдсэн (cow_filter.qs) малуудаар үүсгэнэ
-    # CowFormSet = modelformset_factory(Cow, fields=('gender', 'herd',), extra=0) 
+    # CowFormSet = modelformset_factory(Cow, fields=('gender', 'herd',), extra=0)
     # # (Жич: 'gender' биш модель дээр чинь байгаа өөр засах талбар байж болно)
-    
+
     # formset = CowFormSet(queryset=cow_filter.qs)
-    
+
     # return render(request, 'bulk_edit_cows.html', {
     #     'filter': cow_filter,
     #     'formset': formset,
@@ -227,7 +227,7 @@ def bulk_edit_cows(request):
 
 def farm_report(request):
     all_cattle = Cow.objects.all()
-    
+
     # 1. Жин хасагдаж буй малууд (Эрүүл мэндийн асуудал байж болзошгүй)
     problematic_cattle = []
     # 2. Махлах дөхсөн малууд (350кг-аас дээш)
@@ -249,7 +249,7 @@ def save_new_calf(request, chip):
     # 1. Тухайн үнээний хамгийн сүүлийн хээлтүүлгийг олох
     last_insemination = Insemination.objects.filter(cow_id=chip).latest('date')
     the_bull = Cow.objects.get(id=chip)
-    
+
     # 2. Энэ бухын харьяалагддаг хамгийн сүүлийн сүргийг олох
     bull_sire_group = the_bull.sire_groups.last()
 
@@ -270,10 +270,10 @@ def save_new_calf(request, chip):
 def livestock_report(request):
     # Нийт малын тоо (Амьд байгаа)
     total_alive = Cow.objects.filter(is_active=True).count()
-    
+
     # Сар бүрийн хорогдлын статистик
     exit_stats = LivestockExit.objects.values('exit_type').annotate(total=Count('id'))
-    
+
     # Сүүлийн 1 сард хорогдсон мал
     recent_exits = LivestockExit.objects.select_related('cow').order_by('-date')[:10]
 
@@ -290,7 +290,7 @@ def export_movements_excel(request):
     end_date = request.GET.get('end_date')
 
     movements = HerdMovement.objects.filter(cow_id__in=cow_ids)
-    
+
     # ЭНД ЗАСАХ: created_at -> date_changed
     if start_date:
         movements = movements.filter(date_changed__date__gte=start_date)
@@ -324,7 +324,7 @@ def mortality_dashboard(request):
     # Шүүлтүүр авах
     start_date = request.GET.get('start_date')
     end_date = request.GET.get('end_date')
-    
+
     today = date.today()
     # Үндсэн шүүлтүүр (Зөвхөн үхсэн тугалнууд)
     dead_calves = Cow.objects.filter(birth_date__gte=today - relativedelta(months=8), state='үхсэн')
@@ -373,7 +373,7 @@ def add_vet_visit(request):
     if request.method == "POST":
         form_type    = request.POST.get('form_type', 'illness')
         selected_ids = request.POST.getlist('selected_ids')
-        
+
         if not selected_ids:
             messages.error(request, "Нэг ч мал сонгоогүй байна!")
         elif form_type == 'vaccine':
@@ -457,13 +457,13 @@ def add_vet_visit(request):
     start_date_str = request.GET.get('start_date')
     end_date_str = request.GET.get('end_date')
     today = timezone.now().date()
-    
+
     # 2. Default утга: Сүүлийн 30 хоног
     if start_date_str:
         start_date = parse_date(start_date_str)
     else:
         start_date = today - timedelta(days=30)
-        
+
     if end_date_str:
         end_date = parse_date(end_date_str)
     else:
@@ -568,53 +568,6 @@ def add_vet_visit(request):
 
 
 @login_required
-def upload_quick_image(request):
-    if request.method == 'POST' and request.FILES.get('image'):
-        record_id = request.POST.get('record_id')
-        caption = request.POST.get('caption', 'Тайлбаргүй') # <--- Тайлбарыг авах
-        image_file = request.FILES.get('image')
-        
-        try:
-            record = HealthRecord.objects.get(id=record_id)
-            new_img = HealthRecordImage.objects.create(
-                record=record,
-                image=image_file,
-                caption=caption # <--- Хадгалах
-            )
-            # ... JsonResponse буцаах
-            return JsonResponse({
-                'success': True, 
-                'image_url': new_img.image.url,
-                'record_id': record_id,
-                'image_id': new_img.id,
-                'caption': new_img.caption,
-            })
-        except HealthRecord.DoesNotExist:
-            return JsonResponse({'success': False, 'error': 'Рекорд олдсонгүй'})
-            
-    return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
-
-def update_image_caption(request, img_id):
-    if request.method == 'POST':
-        image = get_object_or_404(HealthRecordImage, id=img_id)
-        new_caption = request.POST.get('caption', '')
-        image.caption = new_caption
-        image.save()
-        return JsonResponse({'success': True, 'caption': new_caption})
-    return JsonResponse({'success': False})
-
-def delete_health_image(request, img_id):
-    if request.method == 'POST':
-        image = get_object_or_404(HealthRecordImage, id=img_id)
-        # Файлыг хавтаснаас нь устгах
-        if image.image and os.path.isfile(image.image.path):
-            os.remove(image.image.path)
-            
-        image.delete() # Өгөгдлийн сангаас устгах
-        return JsonResponse({'success': True})
-    return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
-
-@login_required
 def update_record_status(request):
     if request.method == 'POST':
         record_id  = request.POST.get('record_id')
@@ -659,7 +612,11 @@ def print_mortality_act(request, exit_id):
 
 @login_required
 def exit_act_pdf(request, exit_id):
-    """Хорогдлын актыг PDF болгон татаж авах"""
+    """
+    Хорогдлын актыг PDF болгон татах.
+    xhtml2pdf суулгасан бол server-side PDF үүсгэнэ.
+    Суулгаагүй бол хэвлэх хуудсыг нээж auto-print ажиллуулна.
+    """
     exit_record = get_object_or_404(LivestockExit.objects.select_related(
         'cow', 'cow__herd', 'cow__breed', 'approved_by_vet', 'witness_malchin'
     ).prefetch_related('exit_images'), id=exit_id)
@@ -683,54 +640,187 @@ def exit_act_pdf(request, exit_id):
         buffer = BytesIO()
         pisa_status = pisa.CreatePDF(html_string, dest=buffer, encoding='utf-8')
 
-        if pisa_status.err:
-            return HttpResponse("PDF үүсгэхэд алдаа гарлаа.", status=500)
-
-        buffer.seek(0)
-        filename = f"act_{exit_record.document_no}_{exit_record.date}.pdf"
-        response = HttpResponse(buffer, content_type='application/pdf')
-        response['Content-Disposition'] = f'attachment; filename="{filename}"'
-        return response
-
+        if not pisa_status.err:
+            buffer.seek(0)
+            filename = f"act_{exit_record.document_no}_{exit_record.date}.pdf"
+            response = HttpResponse(buffer, content_type='application/pdf')
+            response['Content-Disposition'] = f'attachment; filename="{filename}"'
+            return response
     except ImportError:
-        # xhtml2pdf суулгаагүй бол HTML хуудас руу redirect
-        return redirect('print_mortality_act', exit_id=exit_id)
+        pass  # xhtml2pdf байхгүй — доорх auto-print хуудсыг харуулна
+
+    # xhtml2pdf байхгүй эсвэл алдаа гарсан:
+    # auto_print=True дамжуулж хуудас нээгдэхэд шууд print dialog нээнэ
+    return render(request, 'docs/mortality_act.html', {
+        'exit':        exit_record,
+        'last_health': last_health,
+        'today':       date.today(),
+        'auto_print':  True,   # JS-д print dialog автоматаар нээх дохио
+    })
+
+
+# @login_required
+# def upload_quick_image(request):
+#     if request.method == 'POST' and request.FILES.get('image'):
+#         record_id = request.POST.get('record_id')
+#         caption = request.POST.get('caption', 'Тайлбаргүй') # <--- Тайлбарыг авах
+#         image_file = request.FILES.get('image')
+
+#         try:
+#             record = HealthRecord.objects.get(id=record_id)
+#             new_img = HealthRecordImage.objects.create(
+#                 record=record,
+#                 image=image_file,
+#                 caption=caption # <--- Хадгалах
+#             )
+#             # ... JsonResponse буцаах
+#             return JsonResponse({
+#                 'success': True,
+#                 'image_url': new_img.image.url,
+#                 'record_id': record_id,
+#                 'image_id': new_img.id,
+#                 'caption': new_img.caption,
+#             })
+#         except HealthRecord.DoesNotExist:
+#             return JsonResponse({'success': False, 'error': 'Рекорд олдсонгүй'})
+
+#     return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
+
+# def update_image_caption(request, img_id):
+#     if request.method == 'POST':
+#         image = get_object_or_404(HealthRecordImage, id=img_id)
+#         new_caption = request.POST.get('caption', '')
+#         image.caption = new_caption
+#         image.save()
+#         return JsonResponse({'success': True, 'caption': new_caption})
+#     return JsonResponse({'success': False})
+
+# def delete_health_image(request, img_id):
+#     if request.method == 'POST':
+#         image = get_object_or_404(HealthRecordImage, id=img_id)
+#         # Файлыг хавтаснаас нь устгах
+#         if image.image and os.path.isfile(image.image.path):
+#             os.remove(image.image.path)
+
+#         image.delete() # Өгөгдлийн сангаас устгах
+#         return JsonResponse({'success': True})
+#     return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
+
+# @login_required
+# def upload_exit_image(request):
+#     """Хорогдлын актад зураг хавсаргах"""
+#     if request.method == 'POST' and request.FILES.get('image'):
+#         exit_id    = request.POST.get('exit_id')
+#         caption    = request.POST.get('caption', '')
+#         image_file = request.FILES.get('image')
+
+#         try:
+#             exit_record = LivestockExit.objects.get(id=exit_id)
+#             new_img = LivestockExitImage.objects.create(
+#                 record  = exit_record,
+#                 image   = image_file,
+#                 caption = caption,
+#             )
+#             return JsonResponse({
+#                 'success':   True,
+#                 'image_url': new_img.image.url,
+#                 'image_id':  new_img.id,
+#                 'caption':   new_img.caption or '',
+#             })
+#         except LivestockExit.DoesNotExist:
+#             return JsonResponse({'success': False, 'error': 'Акт олдсонгүй'})
+#         except Exception as e:
+#             return JsonResponse({'success': False, 'error': str(e)})
+
+#     return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
+
+# @login_required
+# def update_exit_image_caption(request, img_id):
+#     """Хорогдлын актын зургийн тайлбарыг шинэчлэх"""
+#     if request.method == 'POST':
+#         image = get_object_or_404(LivestockExitImage, id=img_id)
+#         new_caption = request.POST.get('caption', '')
+#         image.caption = new_caption
+#         image.save()
+#         return JsonResponse({'success': True, 'caption': new_caption})
+#     return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
+
+# @login_required
+# def delete_exit_image(request, img_id):
+#     """Хорогдлын актын зургийг устгах"""
+#     if request.method == 'POST':
+#         img = get_object_or_404(LivestockExitImage, id=img_id)
+#         if img.image and os.path.isfile(img.image.path):
+#             os.remove(img.image.path)
+#         img.delete()
+#         return JsonResponse({'success': True})
+#     return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
 
 @login_required
-def upload_exit_image(request):
-    """Хорогдлын актад зураг хавсаргах"""
-    if request.method == 'POST' and request.FILES.get('image'):
-        exit_id    = request.POST.get('exit_id')
-        caption    = request.POST.get('caption', '')
-        image_file = request.FILES.get('image')
+def universal_image_handler(request, action):
+    """
+    action: 'upload', 'delete', 'update_caption'
+    """
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
+    
+    ctype = request.POST.get('ctype')
+    record_id = request.POST.get('record_id')
+    image_file = request.FILES.get('image')
+    caption = request.POST.get('caption', 'Тайлбаргүй')
 
-        try:
-            exit_record = LivestockExit.objects.get(id=exit_id)
-            new_img = LivestockExitImage.objects.create(
-                record  = exit_record,
-                image   = image_file,
-                caption = caption,
+    # 1. Төрлөөс хамаарч ажиллах Модель болон Эх рекордын тохиргоо
+    mapping = {
+        'health': (HealthRecord, HealthRecordImage),
+        'exit':   (LivestockExit, LivestockExitImage),
+        # 'vaccine': (VaccinationRecord, VaccinationImage), # Ирээдүйд нэмэхэд хялбар
+    }
+
+    if ctype not in mapping:
+        return JsonResponse({'success': False, 'error': 'Буруу төрөл'})
+    
+    ParentModel, ImageModel = mapping[ctype]
+
+    try:
+        # 2. Upload үйлдэл
+        if action == 'upload':
+            if not image_file:
+                return JsonResponse({'success': False, 'error': 'Зураг сонгоогүй байна'})
+            
+            parent_record = get_object_or_404(ParentModel, id=record_id)
+            
+            # Динамикаар зураг үүсгэх (HealthRecordImage(record=...) эсвэл LivestockExitImage(record=...))
+            new_img = ImageModel.objects.create(
+                record=parent_record, 
+                image=image_file, 
+                caption=caption
             )
+            
             return JsonResponse({
-                'success':   True,
+                'success': True,
                 'image_url': new_img.image.url,
-                'image_id':  new_img.id,
-                'caption':   new_img.caption or '',
+                'image_id': new_img.id,
+                'record_id': record_id,
+                'caption': new_img.caption or '',
             })
-        except LivestockExit.DoesNotExist:
-            return JsonResponse({'success': False, 'error': 'Акт олдсонгүй'})
-        except Exception as e:
-            return JsonResponse({'success': False, 'error': str(e)})
+        
+        # 3. Бусад үйлдлүүдийг (delete, update_caption) энд нэгтгэж болно...
+        elif action == 'delete':
+            img_id = request.POST.get('img_id')
+            img = get_object_or_404(ImageModel, id=img_id)
+            if img.image and os.path.isfile(img.image.path):
+                os.remove(img.image.path)
+            img.delete()
+            return JsonResponse({'success': True})
 
-    return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
+        elif action == 'update_caption':
+            img_id = request.POST.get('img_id')
+            img = get_object_or_404(ImageModel, id=img_id)
+            img.caption = request.POST.get('caption', '')
+            img.save()
+            return JsonResponse({'success': True})
 
-@login_required
-def delete_exit_image(request, img_id):
-    """Хорогдлын актын зургийг устгах"""
-    if request.method == 'POST':
-        img = get_object_or_404(LivestockExitImage, id=img_id)
-        if img.image and os.path.isfile(img.image.path):
-            os.remove(img.image.path)
-        img.delete()
-        return JsonResponse({'success': True})
-    return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)})
+
+    return JsonResponse({'success': False})
