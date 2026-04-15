@@ -1,15 +1,13 @@
 from django.db import models, transaction
 from django.utils import timezone
-from datetime import timedelta
 from dateutil.relativedelta import relativedelta
 from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.contrib.auth.models import AbstractUser
-import uuid
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 import os
-from datetime import date
+from datetime import date, timedelta
 
 class Users(AbstractUser): # AbstractUser-аас удамшуулна
     user_permissions = models.ManyToManyField(
@@ -342,7 +340,38 @@ class VaccinationRecord(models.Model):
         ordering = ['-vaccinated_date']
 
     def __str__(self):
-        return f"{self.cattle.birk} — {self.vaccine.name} ({self.vaccinated_date})"
+        return f"{self.cattle.chip} — {self.vaccine.name} ({self.vaccinated_date})"
+    
+class Parasite(models.Model):
+    name = models.CharField(max_length=200, verbose_name="Туулганы нэр")
+    manufacturer = models.CharField(max_length=200, blank=True, verbose_name="Үйлдвэрлэгч")
+    dosage_info = models.TextField(blank=True, verbose_name="Тунгийн заавар")
+    class Meta:
+        verbose_name = "Туулга"
+        verbose_name_plural = "Туулга"
+    def __str__(self):
+        return self.name
+    
+class ParasiteRecord(models.Model):
+    cattle = models.ForeignKey('Cow', on_delete=models.CASCADE,
+                                      related_name='parasitetreats', verbose_name="Мал")
+    drug_name = models.ForeignKey(Parasite, on_delete=models.PROTECT,
+                                      verbose_name="Туулга")
+    treated_date = models.DateField(default=timezone.now, verbose_name="Туулга хийсэн огноо")
+    next_due_date = models.DateField(default=timezone.now, verbose_name="Вакцин хийсэн огноо")
+    dose          = models.CharField(max_length=100, blank=True, verbose_name="Тун")
+    vet_notes     = models.TextField(blank=True, verbose_name="Эмчийн тэмдэглэл")
+    recorded_by   = models.ForeignKey('Users', on_delete=models.SET_NULL,
+                                      null=True, blank=True, related_name='parasitetreats_recorded',
+                                      verbose_name="Бүртгэсэн эмч")
+
+    class Meta:
+        verbose_name = "Туулга хийсэн бүртгэл"
+        verbose_name_plural = "Туулга хийсэн бүртгэлүүд"
+        ordering = ['-treated_date']
+
+    def __str__(self):
+        return f"{self.cattle.chip} — {self.drug_name.name} ({self.treated_date})"
 
 class HealthRecord(models.Model):
     """
@@ -372,8 +401,7 @@ class HealthRecord(models.Model):
         ordering = ['-discovered_date']
 
     def __str__(self):
-        # return f"{self.cattle.chip} - {self.diagnosis} ({self.get_status_display()})"   
-        return f"{self.cattle.birk} — {self.diagnosis} ({self.get_status_display()})"
+        return f"{self.cattle.chip} - {self.diagnosis} ({self.get_status_display()})"
 
 def get_upload_path(instance, filename):
     # instance нь HealthRecordImage-ийн объект байна
@@ -410,7 +438,7 @@ class HerdMovement(models.Model):
     date_changed = models.DateTimeField(auto_now_add=True, verbose_name="Шилжсэн огноо")
 
     def __str__(self):
-        return f"{self.cow.birk} : {self.from_herd} -> {self.to_herd}"
+        return f"{self.cow.chip} : {self.from_herd} -> {self.to_herd}"
 
 class LivestockExit(models.Model):
     EXIT_TYPES = [

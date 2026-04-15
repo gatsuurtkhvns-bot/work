@@ -79,7 +79,7 @@
                                     {% for cow in cows %}
                                     <tr>
                                         <td class="px-6 py-4">
-                                            <input type="checkbox" name="selected_ids" value="{{ cow.chip }}" class="cow-checkbox w-5 h-5 text-blue-600 rounded cursor-pointer">
+                                            <input type="checkbox" name="checkbox" value="{{ cow.id }}" class="cow-checkbox w-5 h-5 text-blue-600 rounded cursor-pointer">
                                         </td>
                                         <td class="px-6 py-4 font-bold">{{ cow.birk }} <br> <span class="text-xs font-normal">{{ cow.chip }}</span></td>
                                         <td class="px-6 py-4 text-sm">{{ cow.herd.name }} <br> 
@@ -128,6 +128,10 @@
                             <button type="button" id="btn-vaccine-panel" onclick="showSidePanel('vaccine')"
                                 class="side-tab flex-1 py-2.5 text-xs font-bold border-b-2 border-transparent text-gray-500 hover:bg-gray-50 flex items-center justify-center gap-1.5">
                                 <i class="fa-solid fa-syringe text-green-500"></i> Вакцин
+                            </button>
+                            <button type="button" id="btn-parasite-panel" onclick="showSidePanel('parasite')"
+                                class="side-tab flex-1 py-2.5 text-xs font-bold border-b-2 border-transparent text-gray-500 hover:bg-gray-50 flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-bug text-amber-500"></i> Паразит
                             </button>
                         </div>
 
@@ -199,6 +203,44 @@
                                         <button type="submit" id="submit-vaccine-btn" disabled
                                             class="w-full mt-1 bg-green-600 text-white font-black py-3 rounded-xl opacity-50 cursor-not-allowed transition-all shadow-lg text-sm">
                                             💉 МАЛ СОНГОНО УУ
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+
+                            <!-- ══════ ПАРАЗИТ / ТУУЛГА ══════ -->
+                            <div id="parasite-panel" class="hidden">
+                                <form method="post" id="parasite-form">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="form_type" value="parasite">
+                                    <div class="space-y-3">
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-600 mb-1">Эмчилгээний төрөл</label>
+                                            {% render_field parasite_form.treatment_type class="w-full rounded-xl border-gray-300 shadow-sm text-sm" %}
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-600 mb-1">Эмийн нэр</label>
+                                            {% render_field parasite_form.drug_name class="w-full rounded-xl border-gray-300 shadow-sm text-sm" %}
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-600 mb-1">Тун</label>
+                                            {% render_field parasite_form.dose class="w-full rounded-xl border-gray-300 shadow-sm text-sm" %}
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-600 mb-1">Хийсэн огноо</label>
+                                            {% render_field parasite_form.treated_date class="w-full rounded-xl border-gray-300 shadow-sm text-sm" %}
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-600 mb-1">Давтан хийх огноо</label>
+                                            {% render_field parasite_form.next_due_date class="w-full rounded-xl border-gray-300 shadow-sm text-sm" %}
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-600 mb-1">Тэмдэглэл</label>
+                                            {% render_field parasite_form.note rows="2" class="w-full rounded-xl border border-gray-300 text-sm" %}
+                                        </div>
+                                        <button type="submit" id="submit-parasite-btn" disabled
+                                            class="w-full mt-1 bg-amber-500 text-white font-black py-3 rounded-xl opacity-50 cursor-not-allowed transition-all shadow-lg text-sm">
+                                            🐛 МАЛ СОНГОНО УУ
                                         </button>
                                     </div>
                                 </form>
@@ -732,6 +774,58 @@
                         </div>
                         </div>
 
+                        <!-- Паразит / Туулга хүснэгт -->
+                        <div>
+                        <div class="flex items-center gap-2 mb-2">
+                            <i class="fa-solid fa-bug text-amber-500"></i>
+                            <span class="text-sm font-black text-gray-800 uppercase tracking-wide">Паразитын эмчилгээ</span>
+                            <span class="bg-amber-100 text-amber-700 text-[10px] font-black px-2 py-0.5 rounded-full">{{ parasite_records.count }}</span>
+                        </div>
+                        <div class="overflow-x-auto rounded-xl border border-gray-200">
+                            <table class="min-w-full divide-y divide-gray-100 text-sm">
+                            <thead class="bg-amber-50 text-[10px] uppercase font-bold text-gray-500">
+                                <tr>
+                                <th class="px-4 py-2 text-left">Бирк</th>
+                                <th class="px-4 py-2 text-left">Эмийн нэр</th>
+                                <th class="px-4 py-2 text-left">Төрөл</th>
+                                <th class="px-4 py-2 text-left">Тун</th>
+                                <th class="px-4 py-2 text-left">Хийсэн огноо</th>
+                                <th class="px-4 py-2 text-left">Давтах огноо</th>
+                                <th class="px-4 py-2 text-left">Тэмдэглэл</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-50">
+                                {% for rec in parasite_records %}
+                                <tr class="hover:bg-amber-50/50">
+                                <td class="px-4 py-2">
+                                    <span class="font-black text-blue-900">#{{ rec.animal.birk|default:rec.animal.tag_number|default:"—" }}</span>
+                                    <div class="text-[10px] text-gray-400">{{ rec.animal.herd.name|default:"" }}</div>
+                                </td>
+                                <td class="px-4 py-2">
+                                    <span class="bg-amber-100 text-amber-800 text-xs font-bold px-2 py-0.5 rounded-lg">{{ rec.drug_name }}</span>
+                                </td>
+                                <td class="px-4 py-2 text-xs text-gray-500">{{ rec.get_treatment_type_display }}</td>
+                                <td class="px-4 py-2 text-xs text-gray-500">{{ rec.dose|default:"—" }}</td>
+                                <td class="px-4 py-2 text-gray-600">{{ rec.treated_date|date:"Y.m.d" }}</td>
+                                <td class="px-4 py-2">
+                                    {% if rec.next_due_date %}
+                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full
+                                            {% now "Y-m-d" as today_str %}
+                                            {% if rec.next_due_date|date:"Y-m-d" <= today_str %}bg-red-100 text-red-700{% else %}bg-blue-100 text-blue-700{% endif %}">
+                                            {{ rec.next_due_date|date:"Y.m.d" }}
+                                        </span>
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td class="px-4 py-2 text-xs text-gray-400 max-w-[120px] truncate" title="{{ rec.note }}">{{ rec.note|default:"—" }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="7" class="px-4 py-6 text-center text-gray-400 text-xs">Бүртгэл олдсонгүй</td></tr>
+                                {% endfor %}
+                            </tbody>
+                            </table>
+                        </div>
+                        </div>
+
                     </div><!-- /p-4 tables -->
                 </div><!-- /tab-report -->
 
@@ -740,10 +834,10 @@
     </div><!-- /block content -->
 
     <script>
+        // let currentFiles = []; 
+        // let activeRecordId = null;
         let selectedCowIds = JSON.parse(localStorage.getItem('selectedCowIds')) || [];
        
-        // upload болон exit upload хоёулаа manageImage('upload', ...) дээр нэгтгэгдсэн
-
         function showImageDetail(url, caption, imgId, ctype) {
             const modal = document.createElement('div');
             modal.id = "detail-modal";
@@ -773,9 +867,14 @@
             document.body.appendChild(modal);
         }
 
-        // manageImage('update_caption') дотор modal аль хэдийн хаагддаг
+        // Модал доторх хадгалах товчлуур дээр ашиглах туслах функц
         function saveAndCloseModal(imgId, ctype) {
+            // 1. Нэгдсэн manageImage функцийг дуудаж баазад хадгална
             manageImage('update_caption', imgId, ctype);
+            
+            // // 2. Модалыг хаана
+            // const modal = document.getElementById('detail-modal');
+            // if (modal) modal.remove();
         }
 
         // --- МАЛ СОНГОХ БОЛОН ХАЙЛТЫН ХЭСЭГ ---
@@ -788,25 +887,28 @@
             updateBadge();
         }
 
-        // ── Panel солих (Өвчлөл / Вакцин) ───────────────────────
+        // ── Panel солих (Өвчлөл / Вакцин / Паразит) ───────────────────────
         function showSidePanel(type) {
-            const isIllness = type === 'illness';
-            document.getElementById('illness-panel').classList.toggle('hidden', !isIllness);
-            document.getElementById('vaccine-panel').classList.toggle('hidden', isIllness);
+            const panels = ['illness', 'vaccine', 'parasite'];
+            panels.forEach(p => {
+                document.getElementById(p + '-panel').classList.toggle('hidden', p !== type);
+            });
 
-            const btnI = document.getElementById('btn-illness-panel');
-            const btnV = document.getElementById('btn-vaccine-panel');
-            if (isIllness) {
-                btnI.classList.add('text-blue-700', 'border-blue-600', 'bg-white');
-                btnI.classList.remove('text-gray-500', 'border-transparent');
-                btnV.classList.remove('text-blue-700', 'border-blue-600', 'bg-white');
-                btnV.classList.add('text-gray-500', 'border-transparent');
-            } else {
-                btnV.classList.add('text-blue-700', 'border-blue-600', 'bg-white');
-                btnV.classList.remove('text-gray-500', 'border-transparent');
-                btnI.classList.remove('text-blue-700', 'border-blue-600', 'bg-white');
-                btnI.classList.add('text-gray-500', 'border-transparent');
-            }
+            const btnMap = {
+                illness:  document.getElementById('btn-illness-panel'),
+                vaccine:  document.getElementById('btn-vaccine-panel'),
+                parasite: document.getElementById('btn-parasite-panel'),
+            };
+            Object.entries(btnMap).forEach(([key, btn]) => {
+                if (!btn) return;
+                if (key === type) {
+                    btn.classList.add('text-blue-700', 'border-blue-600', 'bg-white');
+                    btn.classList.remove('text-gray-500', 'border-transparent');
+                } else {
+                    btn.classList.remove('text-blue-700', 'border-blue-600', 'bg-white');
+                    btn.classList.add('text-gray-500', 'border-transparent');
+                }
+            });
         }
 
         // ── Вакцин форм submit — selected_ids нэмнэ ──────────────
@@ -830,13 +932,35 @@
                     setTimeout(() => localStorage.removeItem('selectedCowIds'), 500);
                 });
             }
+
+            // ── Паразит форм submit — selected_ids нэмнэ ─────────
+            const parasiteForm = document.getElementById('parasite-form');
+            if (parasiteForm) {
+                parasiteForm.addEventListener('submit', function (e) {
+                    this.querySelectorAll('input[name="selected_ids"]').forEach(n => n.remove());
+                    if (selectedCowIds.length === 0) {
+                        alert('Мал сонгоогүй байна!');
+                        e.preventDefault();
+                        return;
+                    }
+                    selectedCowIds.forEach(id => {
+                        const inp = document.createElement('input');
+                        inp.type = 'hidden';
+                        inp.name = 'selected_ids';
+                        inp.value = id;
+                        this.appendChild(inp);
+                    });
+                    setTimeout(() => localStorage.removeItem('selectedCowIds'), 500);
+                });
+            }
         });
 
         // ── Badge болон хоёр товчийг нэгэн зэрэг шинэчлэх ───────
         function updateBadge() {
-            const badge     = document.getElementById('selected-badge');
-            const submitBtn = document.getElementById('submit-btn');
-            const vaccBtn   = document.getElementById('submit-vaccine-btn');
+            const badge       = document.getElementById('selected-badge');
+            const submitBtn   = document.getElementById('submit-btn');
+            const vaccBtn     = document.getElementById('submit-vaccine-btn');
+            const parasiteBtn = document.getElementById('submit-parasite-btn');
             if (!badge) return;
 
             if (selectedCowIds.length > 0) {
@@ -852,6 +976,11 @@
                     vaccBtn.classList.remove('opacity-50', 'cursor-not-allowed');
                     vaccBtn.innerHTML = `💉 ${selectedCowIds.length} МАЛД ВАКЦИН БҮРТГЭХ`;
                 }
+                if (parasiteBtn) {
+                    parasiteBtn.disabled = false;
+                    parasiteBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    parasiteBtn.innerHTML = `🐛 ${selectedCowIds.length} МАЛД ТУУЛГА БҮРТГЭХ`;
+                }
                 localStorage.removeItem('selectedCowIds');
             } else {
                 badge.innerHTML = 'Мал сонгогдоогүй байна';
@@ -865,6 +994,11 @@
                     vaccBtn.disabled = true;
                     vaccBtn.classList.add('opacity-50', 'cursor-not-allowed');
                     vaccBtn.innerHTML = '💉 МАЛ СОНГОНО УУ';
+                }
+                if (parasiteBtn) {
+                    parasiteBtn.disabled = true;
+                    parasiteBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                    parasiteBtn.innerHTML = '🐛 МАЛ СОНГОНО УУ';
                 }
             }
         }
@@ -1016,6 +1150,69 @@
         }
     
         async function manageImage(action, imgIdOrInput, ctype, recordId = null) {
+            // let url = "{% url 'universal_image_handler' 'ACTION_PLACEHOLDER' %}";
+            // url = url.replace('ACTION_PLACEHOLDER', action);
+            // let formData = new FormData();
+            // formData.append('ctype', ctype);
+
+            // // --- УСТГАХ ҮЙЛДЭЛ ---
+            // if (action === 'delete') {
+            //     if (!confirm('Зургийг устгах уу?')) return;
+            //     formData.append('img_id', imgIdOrInput);
+            // } 
+            // // --- ТАЙЛБАР ЗАСАХ ҮЙЛДЭЛ ---
+            // else if (action === 'update_caption') {
+            //     const newCaption = document.getElementById('edit-caption-input').value;
+            //     const btn = document.getElementById('save-caption-btn');
+            //     btn.disabled = true;
+            //     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+
+            //     const caption = document.getElementById(`${ctype}-caption-${imgIdOrInput}`).value;
+            //     formData.append('img_id', imgIdOrInput);
+            //     formData.append('caption', newCaption);
+            // }
+            // // --- ШИНЭЭР ХАДГАЛАХ (UPLOAD) ҮЙЛДЭЛ ---
+            // else if (action === 'upload') {
+            //     // imgIdOrInput нь энэ тохиолдолд <input type="file">-ийн утга байна
+            //     const files = imgIdOrInput.files;
+            //     if (!files.length) return;
+                
+            //     formData.append('image', files[0]); // Нэг нэгээр нь илгээнэ гэж тооцов
+            //     formData.append('record_id', recordId);
+            //     formData.append('caption', 'Шинэ зураг');
+            // }
+
+            // try {
+            //     const res = await fetch(url, {
+            //         method: 'POST',
+            //         headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': '{{ csrf_token }}' },
+            //         body: formData
+            //     });
+            //     const data = await res.json();
+
+            //     if (data.success) {
+            //         if (action === 'delete') document.getElementById(`${ctype}-img-wrapper-${imgIdOrInput}`).remove();
+            //         if (action === 'upload') {
+            //             // Шинээр нэмэгдсэн зургийг UI дээр зурах (Таны insertAdjacentHTML код)
+            //             renderNewImage(data, ctype);
+            //         }
+            //         if (action === 'update_caption'){ 
+            //             const imgWrapper = document.getElementById(`img-wrapper-${imgId}`);
+            //             if (imgWrapper) {
+            //                 const imgElement = imgWrapper.querySelector('img');
+            //                 imgElement.title = data.caption;
+            //                 const imgUrl = imgElement.src;
+            //                 imgElement.setAttribute('onclick', `showImageDetail('${imgUrl}', '${data.caption.replace(/'/g, "\\'")}', '${imgId}')`);
+            //             }
+            //             document.getElementById('detail-modal').remove();
+
+            //             alert('Хадгалагдлаа');
+            //         }
+            //     } else {
+            //         alert("Алдаа: " + data.error);
+            //     }
+            // } catch (e) { console.error(e); }
+            
             const BASE_URL = "{% url 'universal_image_handler' 'ACTION_PLACEHOLDER' %}";
 
             // ── УСТГАХ ──────────────────────────────────────────────

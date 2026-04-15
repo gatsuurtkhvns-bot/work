@@ -5,7 +5,7 @@ from django.db import transaction
 from django.db.models import Count, OuterRef, Subquery, Max, Value, CharField
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
-from .models import Cow, Breed, LivestockExit, LivestockExitImage, Insemination, WeightLog, HerdMovement, HealthRecord, HealthRecordImage, Diagnosis, Vaccine, VaccinationRecord
+from .models import Cow, Breed, LivestockExit, LivestockExitImage, Insemination, WeightLog, HerdMovement, HealthRecord, HealthRecordImage, Diagnosis, Vaccine, VaccinationRecord, ParasiteRecord
 from django.shortcuts import redirect, render, get_object_or_404
 from django.http import HttpResponse, JsonResponse
 from .filters import CowFilter
@@ -14,7 +14,7 @@ from datetime import datetime, date, timedelta
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from dateutil.relativedelta import relativedelta
-from .forms import VetMedicalForm, VaccinationForm
+from .forms import VetMedicalForm, VaccinationForm, ParasiteForm
 from django.core.paginator import Paginator
 from collections import defaultdict
 
@@ -368,6 +368,7 @@ def add_vet_visit(request):
     vaccine_list   = list(Vaccine.objects.values('id', 'name'))
     vet_form  = VetMedicalForm()
     vacc_form = VaccinationForm()
+    parasite_form = ParasiteForm()
 
     # ── POST ──────────────────────────────────────────────────────
     if request.method == "POST":
@@ -395,6 +396,25 @@ def add_vet_visit(request):
                 return redirect('add_vet_visit')
             else:
                 messages.error(request, "Вакцины мэдээлэл алдаатай байна.")
+        elif form_type == 'parasite':
+            parasite_form = ParasiteForm(request.POST)
+            if parasite_form.is_valid():
+                with transaction.atomic():
+                    for cow_id in selected_ids:
+                        cow = Cow.objects.get(id=cow_id)
+                        ParasiteRecord.objects.create(
+                            cattle = cow,
+                            drug_name = parasite_form.cleaned_data['drug_name'],
+                            dose = parasite_form.cleaned_data.get('dose', ''),
+                            treated_date = parasite_form.cleaned_data['treated_date'],
+                            next_due_date = parasite_form.cleaned_data['next_due_date'],
+                            vet_notes       = parasite_form.cleaned_data.get('vet_notes', ''),
+                            recorded_by     = request.user,
+                        )
+                messages.success(request, f"{len(selected_ids)} малд туулга амжилттай бүртгэгдлээ.")
+                return redirect('add_vet_visit')
+            else:
+                messages.error(request, f"Туулганы мэдээлэл алдаатай байна: {parasite_form.errors}")
         else:
             # ── Өвчлөл / Эмчилгээ / Хорогдол → HealthRecord + LivestockExit ──
             vet_form = VetMedicalForm(request.POST)
@@ -472,20 +492,12 @@ def add_vet_visit(request):
     # 3. Баазаас шүүх (Хугацааны хүрээнд)
     records = HealthRecord.objects.filter(
         discovered_date__range=[start_date, end_date] # Range ашиглах нь илүү найдвартай
-    ).prefetch_related('health_images', 'cattle').order_by('cattle__birk', '-discovered_date')
+    ).prefetch_related('health_images', 'cattle').order_by('cattle__chip', '-discovered_date')
 
     # 3. Хорогдлын түүх (Акт гаргах товчтой)
     exit_records = LivestockExit.objects.filter(
         date__range=[start_date, end_date]
     ).select_related('cow')
-
-    # # 3. Хоёр хүснэгтийг нэгтгэх
-    # records = records.union(exit_records).order_by('cattle__birk', '-discovered_date')
-
-    # Өгөгдлийг Мал -> Онош -> Актууд гэж зохион байгуулах
-    # grouped_data = defaultdict(lambda: defaultdict(list))
-    # for rec in records:
-    #     grouped_data[rec.cattle][rec.diagnosis].append(rec)
 
     # ── Тайлангийн өгөгдөл ──────────────────────────────────────
     # 1. Вакцинтай малын жагсаалт — VaccinationRecord-оос авна
@@ -542,11 +554,11 @@ def add_vet_visit(request):
         .values('exit_type')
         .annotate(total=Count('id'))
     )
-    # ────────────────────────────────────────────────────────────
 
     context = {
         'form':      vet_form,
         'vacc_form': vacc_form,
+        'parasite_form':  parasite_form,
         'cows': page_obj,
         'filter': cow_filter,
         'today_records': records,
@@ -554,7 +566,6 @@ def add_vet_visit(request):
         'end_date':   end_date.strftime('%Y-%m-%d'),
         'diagnosis_json': json.dumps(diagnosis_list),
         'vaccine_json':   json.dumps(vaccine_list),
-        # 'grouped_records': dict(grouped_data),
         # Тайлан
         'vaccinated_records': vaccinated_records,
         'vaccine_summary':    vaccine_summary,
@@ -657,104 +668,6 @@ def exit_act_pdf(request, exit_id):
         'today':       date.today(),
         'auto_print':  True,   # JS-д print dialog автоматаар нээх дохио
     })
-
-
-# @login_required
-# def upload_quick_image(request):
-#     if request.method == 'POST' and request.FILES.get('image'):
-#         record_id = request.POST.get('record_id')
-#         caption = request.POST.get('caption', 'Тайлбаргүй') # <--- Тайлбарыг авах
-#         image_file = request.FILES.get('image')
-
-#         try:
-#             record = HealthRecord.objects.get(id=record_id)
-#             new_img = HealthRecordImage.objects.create(
-#                 record=record,
-#                 image=image_file,
-#                 caption=caption # <--- Хадгалах
-#             )
-#             # ... JsonResponse буцаах
-#             return JsonResponse({
-#                 'success': True,
-#                 'image_url': new_img.image.url,
-#                 'record_id': record_id,
-#                 'image_id': new_img.id,
-#                 'caption': new_img.caption,
-#             })
-#         except HealthRecord.DoesNotExist:
-#             return JsonResponse({'success': False, 'error': 'Рекорд олдсонгүй'})
-
-#     return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
-
-# def update_image_caption(request, img_id):
-#     if request.method == 'POST':
-#         image = get_object_or_404(HealthRecordImage, id=img_id)
-#         new_caption = request.POST.get('caption', '')
-#         image.caption = new_caption
-#         image.save()
-#         return JsonResponse({'success': True, 'caption': new_caption})
-#     return JsonResponse({'success': False})
-
-# def delete_health_image(request, img_id):
-#     if request.method == 'POST':
-#         image = get_object_or_404(HealthRecordImage, id=img_id)
-#         # Файлыг хавтаснаас нь устгах
-#         if image.image and os.path.isfile(image.image.path):
-#             os.remove(image.image.path)
-
-#         image.delete() # Өгөгдлийн сангаас устгах
-#         return JsonResponse({'success': True})
-#     return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
-
-# @login_required
-# def upload_exit_image(request):
-#     """Хорогдлын актад зураг хавсаргах"""
-#     if request.method == 'POST' and request.FILES.get('image'):
-#         exit_id    = request.POST.get('exit_id')
-#         caption    = request.POST.get('caption', '')
-#         image_file = request.FILES.get('image')
-
-#         try:
-#             exit_record = LivestockExit.objects.get(id=exit_id)
-#             new_img = LivestockExitImage.objects.create(
-#                 record  = exit_record,
-#                 image   = image_file,
-#                 caption = caption,
-#             )
-#             return JsonResponse({
-#                 'success':   True,
-#                 'image_url': new_img.image.url,
-#                 'image_id':  new_img.id,
-#                 'caption':   new_img.caption or '',
-#             })
-#         except LivestockExit.DoesNotExist:
-#             return JsonResponse({'success': False, 'error': 'Акт олдсонгүй'})
-#         except Exception as e:
-#             return JsonResponse({'success': False, 'error': str(e)})
-
-#     return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
-
-# @login_required
-# def update_exit_image_caption(request, img_id):
-#     """Хорогдлын актын зургийн тайлбарыг шинэчлэх"""
-#     if request.method == 'POST':
-#         image = get_object_or_404(LivestockExitImage, id=img_id)
-#         new_caption = request.POST.get('caption', '')
-#         image.caption = new_caption
-#         image.save()
-#         return JsonResponse({'success': True, 'caption': new_caption})
-#     return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
-
-# @login_required
-# def delete_exit_image(request, img_id):
-#     """Хорогдлын актын зургийг устгах"""
-#     if request.method == 'POST':
-#         img = get_object_or_404(LivestockExitImage, id=img_id)
-#         if img.image and os.path.isfile(img.image.path):
-#             os.remove(img.image.path)
-#         img.delete()
-#         return JsonResponse({'success': True})
-#     return JsonResponse({'success': False, 'error': 'Буруу хүсэлт'})
 
 @login_required
 def universal_image_handler(request, action):

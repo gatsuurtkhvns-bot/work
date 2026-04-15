@@ -3,7 +3,7 @@ from django.utils.html import format_html
 from import_export import resources, fields
 from import_export.widgets import ForeignKeyWidget
 from import_export.admin import ImportExportModelAdmin
-from .models import Users, Herd, SireGroup, Breed, Color, Cow, Insemination, HealthRecord, WeightLog, IDHistory, LivestockExit, Diagnosis, Vaccine
+from .models import Users, Herd, SireGroup, Breed, Color, Cow, Insemination, HealthRecord, WeightLog, IDHistory, LivestockExit, Diagnosis, Vaccine, Parasite
 from django.core.exceptions import ValidationError
 from django.contrib import messages
 from django.utils.safestring import mark_safe
@@ -245,5 +245,10 @@ class DiagnosisAdmin(admin.ModelAdmin):
 
 @admin.register(Vaccine)
 class VaccineAdmin(admin.ModelAdmin):
+    list_display = ('name', 'manufacturer')
+    search_fields = ('name',)
+
+@admin.register(Parasite)
+class ParasiteAdmin(admin.ModelAdmin):
     list_display = ('name', 'manufacturer')
     search_fields = ('name',)
