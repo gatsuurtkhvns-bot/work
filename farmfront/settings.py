@@ -12,9 +12,13 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 import os
 from pathlib import Path
+import environ
+env = environ.Env()
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+environ.Env.read_env(BASE_DIR / '.env')
 
 # Вэб хөтөч дээр зураг харагдах зам (URL)
 MEDIA_URL = '/media/'
@@ -26,10 +30,9 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-$lfsz6kf^uo_6x(6z7w2@rfx0x0r#n*&ny&5l-4dee3wmglcy4'
-
+SECRET_KEY = env('SECRET_KEY')
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = env.bool('DEBUG', default=False)
 
 ALLOWED_HOSTS = ['unconducive-elinor-slavish.ngrok-free.dev', 'localhost', '127.0.0.1']
 
@@ -50,7 +53,6 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'playground', #uur folder дуудах бол шалгах
     'debug_toolbar', #browser deer debug toobar +tei holbootoi
     'cow',
     'widget_tweaks',
@@ -95,11 +97,11 @@ DATABASES = {
         #'ENGINE': 'django.db.backends.sqlite3',
         #'NAME': BASE_DIR / 'db.sqlite3',
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'livestock_db',
-        'USER': 'postgres',
-        'PASSWORD': 'ssap',
-        'HOST': '127.0.0.1',
-        'PORT': '5432',
+        'NAME': env('DB_NAME'),
+        'USER': env('DB_USER'),
+        'PASSWORD': env('DB_PASSWORD'),
+        'HOST': env('DB_HOST'),
+        'PORT': env('DB_PORT'),
     }
 }
 
@@ -155,6 +157,9 @@ INTERNAL_IPS = [
 
 LOGIN_URL = 'login'              # Нэвтрэх хуудасны URL нэр
 LOGIN_REDIRECT_URL = 'dashboard' # Нэвтэрсний дараа очих газар
+
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 14  # 14 хоног
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True   # Browser хаагдахад session дуусна
 
 IMPORT_EXPORT_SKIP_ADMIN_LOG = True
 

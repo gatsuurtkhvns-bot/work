@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <meta charset="UTF-8">
+    <title>Өвчлөл / Хорогдлын бөөний акт</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 11pt;
+            color: #111;
+            background: #fff;
+            padding: 20px;
+        }
+        .print-bar {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-bottom: 16px;
+        }
+        .btn {
+            border: none;
+            padding: 8px 20px;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+            font-family: Arial, sans-serif;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-print { background: #1e3a5f; color: #fff; }
+        .btn-back  { background: #6b7280; color: #fff; }
+        @media print {
+            .print-bar { display: none; }
+            body { padding: 0; }
+            .page { padding: 15px 20px; }
+            .page-break { page-break-before: always; }
+        }
+
+        .page { max-width: 780px; margin: 0 auto; padding: 24px 36px; }
+
+        .doc-title {
+            text-align: center;
+            font-size: 15pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+        .doc-sub {
+            text-align: center;
+            font-size: 10pt;
+            color: #555;
+            margin-bottom: 18px;
+        }
+
+        .section-title {
+            font-size: 11pt;
+            font-weight: bold;
+            background: #f0f4f8;
+            padding: 4px 10px;
+            border-left: 4px solid #1e3a5f;
+            margin-bottom: 6px;
+            margin-top: 14px;
+        }
+
+        table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+        th {
+            background: #1e3a5f;
+            color: #fff;
+            padding: 5px 6px;
+            text-align: center;
+            font-weight: normal;
+            border: 1px solid #1e3a5f;
+        }
+        td {
+            padding: 4px 6px;
+            border: 1px solid #d1d5db;
+            vertical-align: top;
+        }
+        tr:nth-child(even) td { background: #f9fafb; }
+        .diag-row td {
+            background: #dbeafe !important;
+            font-weight: bold;
+            font-size: 10pt;
+            border-top: 2px solid #1e3a5f;
+        }
+
+        .cow-header {
+            font-weight: bold;
+            font-size: 10.5pt;
+            background: #f3f4f6;
+            padding: 4px 8px;
+            border-left: 3px solid #10b981;
+            margin-bottom: 6px;
+            margin-top: 10px;
+        }
+        .images-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 0 4px;
+        }
+        .img-item { text-align: center; }
+        .img-item img {
+            width: 160px;
+            height: 130px;
+            object-fit: cover;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .img-caption {
+            font-size: 8.5pt;
+            color: #555;
+            margin-top: 3px;
+            max-width: 160px;
+            word-break: break-word;
+        }
+
+        .signature-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 20px;
+            margin-top: 28px;
+        }
+        .sig-block { border-top: 1px solid #555; padding-top: 6px; font-size: 10pt; }
+        .sig-role  { color: #555; font-size: 9.5pt; }
+        .sig-line  { border-bottom: 1px solid #aaa; margin-top: 28px; margin-bottom: 4px; }
+        .stamp-area { display: flex; justify-content: flex-end; margin-top: 8px; }
+        .stamp-circle {
+            width: 76px; height: 76px;
+            border: 2px dashed #aaa;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            color: #bbb; font-size: 9pt; text-align: center;
+        }
+
+        .footer {
+            margin-top: 20px;
+            border-top: 1px solid #ddd;
+            padding-top: 8px;
+            font-size: 8.5pt;
+            color: #888;
+            text-align: center;
+        }
+        .empty-note {
+            text-align: center;
+            color: #9ca3af;
+            padding: 30px;
+            font-size: 10pt;
+        }
+    </style>
+</head>
+<body>
+
+<div class="print-bar">
+    <button class="btn btn-print" onclick="window.print()">🖨 Хэвлэх</button>
+    <button class="btn btn-back" onclick="window.close()">✕ Таб хаах</button>
+</div>
+
+<!-- ══════════════════════════════════
+     ЦААС 1 — Үндсэн акт
+     ══════════════════════════════════ -->
+<div class="page">
+
+    <div class="doc-title">Малын өвчлөл / хорогдлын акт</div>
+    <div class="doc-sub">
+        Хугацаа: <strong>{{ start_date|date:"Y.m.d" }}</strong> — <strong>{{ end_date|date:"Y.m.d" }}</strong>
+        &nbsp;|&nbsp; Хэвлэсэн: {{ today|date:"Y.m.d" }}
+    </div>
+
+    {% if act_type == "illness" or act_type == "both" %}
+        {% if illness_groups %}
+        <div class="section-title">Өвчлөлийн бүртгэл — оношоор бүлэглэсэн</div>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:28px">№</th>
+                    <th style="width:90px">Чип</th>
+                    <th style="width:70px">Бирк</th>
+                    <th style="width:34px">Хүйс</th>
+                    <th style="width:60px">Нас</th>
+                    <th style="width:80px">Сүрэг</th>
+                    <th style="width:80px">Огноо</th>
+                    <th>Шинж тэмдэг</th>
+                    <th>Эмчилгээ</th>
+                    <th style="width:72px">Төлөв</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for group in illness_groups %}
+                <tr class="diag-row">
+                    <td colspan="10">Онош: {{ group.diagnosis }}</td>
+                </tr>
+                {% for rec in group.records %}
+                <tr>
+                    <td style="text-align:center">{{ forloop.counter }}</td>
+                    <td>{{ rec.cattle.chip|default:"—" }}</td>
+                    <td>{{ rec.cattle.birk|default:"—" }}</td>
+                    <td style="text-align:center">{{ rec.cattle.gender|default:"—" }}</td>
+                    <td>{{ rec.cattle.age_display }}</td>
+                    <td>{{ rec.cattle.herd.name|default:"—" }}</td>
+                    <td>{{ rec.discovered_date|date:"Y.m.d" }}</td>
+                    <td>{{ rec.symptoms|default:"—" }}</td>
+                    <td>{{ rec.treatment|default:"—" }}</td>
+                    <td>{{ rec.get_status_display }}</td>
+                </tr>
+                {% endfor %}
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="empty-note">Сонгосон хугацаанд өвчлөлийн бүртгэл олдсонгүй.</p>
+        {% endif %}
+    {% endif %}
+
+    {% if act_type == "exit" or act_type == "both" %}
+        {% if exit_records %}
+        <div class="section-title" {% if act_type == "both" %}style="margin-top:24px"{% endif %}>Хорогдлын бүртгэл</div>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:28px">№</th>
+                    <th style="width:70px">Актын №</th>
+                    <th style="width:90px">Чип</th>
+                    <th style="width:70px">Бирк</th>
+                    <th style="width:34px">Хүйс</th>
+                    <th style="width:60px">Нас</th>
+                    <th style="width:80px">Сүрэг</th>
+                    <th style="width:80px">Огноо</th>
+                    <th>Шалтгаан / Онош</th>
+                    <th style="width:72px">Төрөл</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for ex in exit_records %}
+            <tr>
+                <td style="text-align:center">{{ forloop.counter }}</td>
+                <td>{{ ex.document_no }}</td>
+                <td>{{ ex.cow.chip|default:"—" }}</td>
+                <td>{{ ex.cow.birk|default:"—" }}</td>
+                <td style="text-align:center">{{ ex.cow.gender|default:"—" }}</td>
+                <td>{{ ex.cow.age_display }}</td>
+                <td>{{ ex.cow.herd.name|default:"—" }}</td>
+                <td>{{ ex.date|date:"Y.m.d" }}</td>
+                <td>{{ ex.reason|default:"—" }}</td>
+                <td>{{ ex.get_exit_type_display }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="empty-note">Сонгосон хугацаанд хорогдлын бүртгэл олдсонгүй.</p>
+        {% endif %}
+    {% endif %}
+
+    <!-- Гарын үсэг -->
+    <div class="signature-row">
+        <div class="sig-block">
+            <div class="sig-role">Малын эмч:</div>
+            <div class="sig-line"></div>
+            <div style="font-size:8.5pt;color:#888">Гарын үсэг, тамга</div>
+        </div>
+        <div class="sig-block">
+            <div class="sig-role">Хариуцсан малчин:</div>
+            <div class="sig-line"></div>
+            <div style="font-size:8.5pt;color:#888">Гарын үсэг</div>
+        </div>
+        <div class="sig-block">
+            <div class="sig-role">Огноо:</div>
+            <div style="font-weight:bold;margin-top:2px">{{ today|date:"Y оны m-р сарын d" }}</div>
+            <div class="stamp-area"><div class="stamp-circle">Тамга</div></div>
+        </div>
+    </div>
+
+    <div class="footer">
+        Акт гаргасан огноо: {{ today|date:"Y.m.d" }} &nbsp;·&nbsp;
+        Хугацаа: {{ start_date|date:"Y.m.d" }} — {{ end_date|date:"Y.m.d" }}
+    </div>
+</div>
+
+<!-- ══════════════════════════════════
+     ЦААС 2+ — Зургийн хавсралт
+     ══════════════════════════════════ -->
+
+{% if act_type == "illness" or act_type == "both" %}
+    {% for group in illness_groups %}
+        {% for rec in group.records %}
+            {% if rec.health_images.all %}
+            <div class="page page-break">
+                <div class="doc-title" style="font-size:13pt">Зургийн хавсралт — Өвчлөл</div>
+                <div class="doc-sub">
+                    Хугацаа: {{ start_date|date:"Y.m.d" }} — {{ end_date|date:"Y.m.d" }}
+                    &nbsp;|&nbsp; Хэвлэсэн: {{ today|date:"Y.m.d" }}
+                </div>
+
+                <div class="cow-header">
+                    Онош: {{ group.diagnosis }}
+                    &nbsp;|&nbsp; Чип: {{ rec.cattle.chip|default:"—" }}
+                    &nbsp;|&nbsp; Бирк: {{ rec.cattle.birk|default:"—" }}
+                    &nbsp;|&nbsp; Огноо: {{ rec.discovered_date|date:"Y.m.d" }}
+                    &nbsp;|&nbsp; Сүрэг: {{ rec.cattle.herd.name|default:"—" }}
+                </div>
+
+                <div class="images-grid">
+                    {% for img in rec.health_images.all %}
+                    <div class="img-item">
+                        <img src="{{ img.image.url }}" alt="{{ img.caption|default:'' }}">
+                        <div class="img-caption">{{ img.caption|default:"Тайлбаргүй" }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        {% endfor %}
+    {% endfor %}
+{% endif %}
+
+{% if act_type == "exit" or act_type == "both" %}
+    {% for ex in exit_records %}
+        {% if ex.exit_images.all %}
+        <div class="page page-break">
+            <div class="doc-title" style="font-size:13pt">Зургийн хавсралт — Хорогдол</div>
+            <div class="doc-sub">
+                Хугацаа: {{ start_date|date:"Y.m.d" }} — {{ end_date|date:"Y.m.d" }}
+                &nbsp;|&nbsp; Хэвлэсэн: {{ today|date:"Y.m.d" }}
+            </div>
+
+            <div class="cow-header">
+                Актын №: {{ ex.document_no }}
+                &nbsp;|&nbsp; Чип: {{ ex.cow.chip|default:"—" }}
+                &nbsp;|&nbsp; Бирк: {{ ex.cow.birk|default:"—" }}
+                &nbsp;|&nbsp; Хорогдсон огноо: {{ ex.date|date:"Y.m.d" }}
+                &nbsp;|&nbsp; Сүрэг: {{ ex.cow.herd.name|default:"—" }}
+            </div>
+            <div style="font-size:9.5pt;padding:4px 8px;margin-bottom:8px;color:#444">
+                Шалтгаан: {{ ex.reason|default:"—" }}
+            </div>
+
+            <div class="images-grid">
+                {% for img in ex.exit_images.all %}
+                <div class="img-item">
+                    <img src="{{ img.image.url }}" alt="{{ img.caption|default:'' }}">
+                    <div class="img-caption">{{ img.caption|default:"Тайлбаргүй" }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    {% endfor %}
+{% endif %}
+
+</body>
+</html>

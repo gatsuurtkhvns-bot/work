@@ -14,3 +14,7 @@ db.sqlite3
 
 # Хэрэглэгчийн хуулсан медиа файлуудыг ignore хийх
 media/
+
+package.json
+package-lock.json
+node_modules/

@@ -5,8 +5,6 @@ from import_export.widgets import ForeignKeyWidget
 from import_export.admin import ImportExportModelAdmin
 from .models import Users, Herd, SireGroup, Breed, Color, Cow, Insemination, HealthRecord, WeightLog, IDHistory, LivestockExit, Diagnosis, Vaccine, Parasite
 from django.core.exceptions import ValidationError
-from django.contrib import messages
-from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
 @admin.register(Users)
@@ -46,7 +44,7 @@ class CowResource(resources.ModelResource):
 
     class Meta:
         model = Cow
-        import_id_fields = ('birk',)
+        import_id_fields = ('chip',)
         # ЭНД ЧУХАЛ: Бүх талбарыг англиар (моделийн нэрээр) жагсаана
         fields = ('birk', 'chip', 'gender', 'birth_date', 'state', 'breed', 'color', 'herd', 'mother')
         skip_unchanged = True
@@ -207,9 +205,6 @@ class WeightLogResource(resources.ModelResource):
 @admin.register(WeightLog)
 class WeightLogAdmin(ImportExportModelAdmin):
     resource_class = WeightLogResource
-    # list_display = [field.name for field in WeightLog._meta.fields]
-    list_display = ('cattle', 'weight', 'date_measured')
-    print(list_display)
     search_fields = ('cow__birk', 'cow__chip')
 
 class WeightRecordAdmin(admin.ModelAdmin):
@@ -232,7 +227,7 @@ admin.site.register(Color)
 class LivestockExitAdmin(admin.ModelAdmin):
     list_display = ('document_no', 'cow', 'exit_type', 'date', 'approved_by_vet')
     list_filter = ('exit_type', 'date')
-    search_fields = ('document_no', 'cow__birk')
+    search_fields = ('document_no', 'cow__chip')
     
     # Зөвхөн харах эрхтэй болгох (Акт нэгэнт үйлдсэн бол засахгүй)
     def has_change_permission(self, request, obj=None):

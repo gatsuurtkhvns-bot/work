@@ -243,7 +243,7 @@ class Cow(models.Model):
         return str(self.chip)
     
     def get_analysis(self): 
-        logs = self.weight_logs.all()[:2]
+        logs = self.weights.all()[:2]
         if logs.count() < 2:
             return "Мэдээлэл дутуу"
         current_weight = logs[0].weight
@@ -393,7 +393,8 @@ class HealthRecord(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='treating')
     vet_notes = models.TextField(verbose_name="Эмчийн тэмдэглэл", blank=True)
     discovered_date = models.DateField(default=timezone.now, verbose_name="Илэрсэн огноо")
-    recovered_date = models.DateField(null=True, blank=True, verbose_name="Эдгэрсэн огноо")
+    recovered_date  = models.DateField(null=True, blank=True, verbose_name="Эдгэрсэн огноо")
+    follow_up_date  = models.DateField(null=True, blank=True, verbose_name="Дахин үзлэгийн огноо")
 
     class Meta:
         verbose_name = "Эрүүл мэндийн бүртгэл"
@@ -490,7 +491,7 @@ class CalvingRecord(models.Model):
     breeding_event = models.OneToOneField(Insemination, on_delete=models.SET_NULL, null=True, related_name='calving')
     mother = models.ForeignKey(Cow, on_delete=models.CASCADE, related_name='calvings')
     calving_date = models.DateField()
-    status = models.CharField(choices=[('success', 'Амжилттай'), ('miscarriage', 'Хээл хаясан')])
+    status = models.CharField(choices=[('success', 'Амжилттай'), ('miscarriage', 'Хээл хаясан')], max_length=25,)
 
 @receiver(post_save, sender=HealthRecord)
 def handle_cow_status_on_health_record(sender, instance, **kwargs):

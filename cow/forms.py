@@ -45,7 +45,7 @@ class VetMedicalForm(forms.ModelForm):
 
     class Meta:
         model  = HealthRecord
-        fields = ['symptoms', 'treatment', 'vet_notes', 'discovered_date']
+        fields = ['symptoms', 'treatment', 'vet_notes', 'discovered_date', 'follow_up_date']
         widgets = {
             'symptoms':       forms.Textarea(attrs={'class': _TEXTAREA, 'rows': 2,
                                                     'placeholder': 'Шинж тэмдэг...'}),
@@ -54,12 +54,14 @@ class VetMedicalForm(forms.ModelForm):
             'vet_notes':      forms.Textarea(attrs={'class': _TEXTAREA, 'rows': 2,
                                                     'placeholder': 'Нэмэлт тэмдэглэл...'}),
             'discovered_date': forms.DateInput(attrs={'class': _INPUT, 'type': 'date'}),
+            'follow_up_date':  forms.DateInput(attrs={'class': _INPUT, 'type': 'date'}),
         }
         labels = {
             'symptoms':        'Шинж тэмдэг',
             'treatment':       'Эмчилгээ',
             'vet_notes':       'Эмчийн тэмдэглэл',
             'discovered_date': 'Огноо',
+            'follow_up_date':  'Дахин үзлэгийн огноо',
         }
 
 # ─────────────────────────────────────────────────────────────────────────────

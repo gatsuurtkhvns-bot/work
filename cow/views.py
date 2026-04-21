@@ -2,7 +2,7 @@ import openpyxl
 import os
 import json
 from django.db import transaction
-from django.db.models import Count, OuterRef, Subquery, Max, Value, CharField
+from django.db.models import Count, OuterRef, Subquery, Max, Value, CharField, Q
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
 from .models import Cow, Breed, LivestockExit, LivestockExitImage, Insemination, WeightLog, HerdMovement, HealthRecord, HealthRecordImage, Diagnosis, Vaccine, VaccinationRecord, ParasiteRecord
@@ -22,7 +22,8 @@ from collections import defaultdict
 def can_import_excel(user):
     return user.role in ['AD', 'TB', 'MZ']
 
-# @user_passes_test(can_import_excel)
+@login_required
+@user_passes_test(can_import_excel)
 def import_cattle_excel(request):
     if request.method == 'POST' and request.FILES['excel_file']:
         excel_file = request.FILES['excel_file']
@@ -72,7 +73,7 @@ def import_cattle_excel(request):
             messages.error(request, f"Алдаа гарлаа: {str(e)}")
     return render(request, 'import.html')
 
-#iish newtrehiin tuld login huudsar damjina gsn utgatai
+@login_required
 def dashboard(request):
     # 1. Нэвтэрсэн малчны хариуцаж буй сүргүүдийг авах
     # 'herds' нь Herd модел дээрх Users-тэй холбогдсон related_name
@@ -92,9 +93,7 @@ def dashboard(request):
     }
     return render(request, 'dashboard.html', context)
 
-def dashboard_view(request):
-    return render(request, 'dashboard.html')
-
+@login_required
 def changechip_view(request):
     query = request.GET.get('q', '').strip()
     search_type = request.GET.get('search_type', 'birk') # Default нь бирк
@@ -133,6 +132,7 @@ def changechip_view(request):
             return redirect(f"{request.path}?q={query}&search_type={search_type}")
     return render(request, 'changechip.html', {'cow': cow, 'query': query})
 
+@login_required
 def bulk_edit_cows(request):
     # Эхлээд бүх малаа авна. Хэрэв Cow.objects.all() хоосон бол хүснэгт хоосон байна.
     # data = request.GET.copy()
@@ -330,7 +330,7 @@ def mortality_dashboard(request):
     dead_calves = Cow.objects.filter(birth_date__gte=today - relativedelta(months=8), state='үхсэн')
 
     if start_date and end_date:
-        dead_calves = dead_calves.filter(exit_record__exit_date__range=[start_date, end_date])
+        dead_calves = dead_calves.filter(exit_record__date__range=[start_date, end_date])
 
     # 1. Шалтгаан (Label: Шалтгаан, Data: Тоо)
     reason_stats = list(dead_calves.values('exit_record__reason').annotate(count=Count('id')))
@@ -462,6 +462,7 @@ def add_vet_visit(request):
                                         treatment       = vet_form.cleaned_data.get('treatment', ''),
                                         vet_notes       = vet_form.cleaned_data.get('vet_notes', ''),
                                         discovered_date = disc_date,
+                                        follow_up_date  = vet_form.cleaned_data.get('follow_up_date'),
                                         status          = status_map.get(action, 'sick'),
                                     )
                                     # Малын төлөв → signal автоматаар шинэчилнэ
@@ -555,6 +556,32 @@ def add_vet_visit(request):
         .annotate(total=Count('id'))
     )
 
+    # ── Мэдэгдэл: 7 хоногийн дотор дөхөж буй үзлэг ──────────────
+    notify_window = today + timedelta(days=7)
+    parasite_reminders = (
+        ParasiteRecord.objects
+        .filter(next_due_date__range=[today, notify_window])
+        .exclude(cattle__state='үхсэн')
+        .select_related('cattle', 'cattle__herd', 'drug_name')
+        .order_by('next_due_date')
+    )
+    followup_reminders = (
+        HealthRecord.objects
+        .filter(follow_up_date__range=[today, notify_window])
+        .exclude(cattle__state='үхсэн')
+        .exclude(status='recovered')
+        .select_related('cattle', 'cattle__herd', 'diagnosis')
+        .order_by('follow_up_date')
+    )
+    overdue_followups = (
+        HealthRecord.objects
+        .filter(follow_up_date__lt=today)
+        .exclude(cattle__state='үхсэн')
+        .exclude(status='recovered')
+        .select_related('cattle', 'cattle__herd', 'diagnosis')
+        .order_by('follow_up_date')
+    )
+
     context = {
         'form':      vet_form,
         'vacc_form': vacc_form,
@@ -566,6 +593,7 @@ def add_vet_visit(request):
         'end_date':   end_date.strftime('%Y-%m-%d'),
         'diagnosis_json': json.dumps(diagnosis_list),
         'vaccine_json':   json.dumps(vaccine_list),
+        'diagnoses':      diagnosis_list,
         # Тайлан
         'vaccinated_records': vaccinated_records,
         'vaccine_summary':    vaccine_summary,
@@ -574,9 +602,12 @@ def add_vet_visit(request):
         'status_dict':        status_dict,
         'exit_records':       exit_records,
         'exit_type_summary':  exit_type_summary,
+        # Мэдэгдэл
+        'parasite_reminders': parasite_reminders,
+        'followup_reminders': followup_reminders,
+        'overdue_followups':  overdue_followups,
     }
     return render(request, 'vet_visit.html', context)
-
 
 @login_required
 def update_record_status(request):
@@ -621,7 +652,6 @@ def print_mortality_act(request, exit_id):
         'today':       date.today(),
     })
 
-@login_required
 def exit_act_pdf(request, exit_id):
     """
     Хорогдлын актыг PDF болгон татах.
@@ -699,13 +729,18 @@ def universal_image_handler(request, action):
         if action == 'upload':
             if not image_file:
                 return JsonResponse({'success': False, 'error': 'Зураг сонгоогүй байна'})
-            
+
+            # .jfif өргөтгөлийг .jpg болгон солих (браузер .jfif-г зураг гэж таньдаггүй)
+            name = image_file.name
+            if name.lower().endswith('.jfif'):
+                image_file.name = name[:-5] + '.jpg'
+
             parent_record = get_object_or_404(ParentModel, id=record_id)
-            
+
             # Динамикаар зураг үүсгэх (HealthRecordImage(record=...) эсвэл LivestockExitImage(record=...))
             new_img = ImageModel.objects.create(
-                record=parent_record, 
-                image=image_file, 
+                record=parent_record,
+                image=image_file,
                 caption=caption
             )
             
@@ -737,3 +772,78 @@ def universal_image_handler(request, action):
         return JsonResponse({'success': False, 'error': str(e)})
 
     return JsonResponse({'success': False})
+
+
+@login_required
+def cow_search_ajax(request):
+    """AJAX: Бирк/чипээр бүх малыг хайх"""
+    q = request.GET.get('q', '').strip()
+    if len(q) < 1:
+        return JsonResponse({'cows': []})
+    cows = (
+        Cow.objects
+        .filter(state__in=['хэвийн', 'хэвийн биш'])
+        .filter(Q(birk__icontains=q) | Q(chip__icontains=q))
+        .select_related('herd', 'breed')
+        [:50]
+    )
+    data = [
+        {
+            'id':     c.id,
+            'birk':   c.birk or '',
+            'chip':   c.chip or '',
+            'herd':   c.herd.name if c.herd else '—',
+            'state':  c.state,
+            'gender': c.gender,
+            'age':    c.age_display,
+            'breed':  str(c.breed) if c.breed else '—',
+        }
+        for c in cows
+    ]
+    return JsonResponse({'cows': data})
+
+@login_required
+def bulk_illness_act(request):
+    """Ижил оноштой өвчлөл/хорогдлын бөөний акт"""
+    today = date.today()
+    start_date = parse_date(request.GET.get('start_date', '')) or today.replace(day=1)
+    end_date   = parse_date(request.GET.get('end_date', ''))   or today
+    act_type   = request.GET.get('act_type', 'illness')  # illness | exit | both
+    diag_ids   = request.GET.getlist('diagnosis_ids')
+
+    illness_groups = []
+    exit_records   = []
+
+    if act_type in ('illness', 'both'):
+        qs = (HealthRecord.objects
+              .filter(discovered_date__range=[start_date, end_date])
+              .exclude(cattle__state='үхсэн')
+              .select_related('cattle', 'cattle__herd', 'cattle__breed', 'cattle__color', 'diagnosis')
+              .prefetch_related('health_images')
+              .order_by('diagnosis__name', 'discovered_date'))
+        if diag_ids:
+            qs = qs.filter(diagnosis_id__in=diag_ids)
+
+        groups = {}
+        for rec in qs:
+            key = rec.diagnosis.name if rec.diagnosis else 'Тодорхойгүй'
+            groups.setdefault(key, []).append(rec)
+        illness_groups = [{'diagnosis': k, 'records': v} for k, v in groups.items()]
+
+    if act_type in ('exit', 'both'):
+        qs = (LivestockExit.objects
+              .filter(date__range=[start_date, end_date])
+              .select_related('cow', 'cow__herd', 'cow__breed', 'cow__color',
+                              'approved_by_vet', 'witness_malchin')
+              .prefetch_related('exit_images')
+              .order_by('date'))
+        exit_records = list(qs)
+
+    return render(request, 'docs/bulk_illness_act.html', {
+        'illness_groups': illness_groups,
+        'exit_records':   exit_records,
+        'act_type':       act_type,
+        'start_date':     start_date,
+        'end_date':       end_date,
+        'today':          today,
+    })
