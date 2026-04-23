@@ -5,7 +5,7 @@ from django.db import transaction
 from django.db.models import Count, OuterRef, Subquery, Max, Value, CharField, Q
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
-from .models import Cow, Breed, LivestockExit, LivestockExitImage, Insemination, WeightLog, HerdMovement, HealthRecord, HealthRecordImage, Diagnosis, Vaccine, VaccinationRecord, ParasiteRecord
+from .models import Cow, Breed, LivestockExit, LivestockExitImage, Insemination, WeightLog, HerdMovement, HealthRecord, HealthRecordImage, Diagnosis, Vaccine, VaccinationRecord, ParasiteRecord, IDHistory
 from django.shortcuts import redirect, render, get_object_or_404
 from django.http import HttpResponse, JsonResponse
 from .filters import CowFilter
@@ -18,9 +18,21 @@ from .forms import VetMedicalForm, VaccinationForm, ParasiteForm
 from django.core.paginator import Paginator
 from collections import defaultdict
 
-# Зөвхөн Админ, Тоо бүртгэгч, Мал зүйч нарт эрх өгөх функц
+# ── Эрхийн туслах функцүүд ─────────────────────────────────────
 def can_import_excel(user):
     return user.role in ['AD', 'TB', 'MZ']
+
+def role_required(*roles):
+    """Зөвхөн заасан эрхтэй хэрэглэгчдэд нэвтрэх зөвшөөрөл"""
+    def decorator(view_func):
+        @login_required
+        def wrapper(request, *args, **kwargs):
+            if request.user.role in roles:
+                return view_func(request, *args, **kwargs)
+            messages.error(request, "Энэ хуудсанд нэвтрэх эрх байхгүй байна.")
+            return redirect('dashboard')
+        return wrapper
+    return decorator
 
 @login_required
 @user_passes_test(can_import_excel)
@@ -79,21 +91,23 @@ def dashboard(request):
     # 'herds' нь Herd модел дээрх Users-тэй холбогдсон related_name
     my_herds = request.user.herds.all()
 
-    # 2. Тухайн сүргүүдэд харьяалагдах бүх үхэрнүүдийг авах
     my_cattle = Cow.objects.filter(herd__in=my_herds).select_related('breed', 'color')
+    total_count = my_cattle.count()
 
-    # 3. Өвчтэй байгаа малын тоог гаргах
-    sick_count = sum(1 for cow in my_cattle if cow.is_currently_sick)
+    sick_count = HealthRecord.objects.filter(
+        cattle__herd__in=my_herds,
+        status__in=['sick', 'treating', 'quarantine']
+    ).exclude(cattle__state='үхсэн').values('cattle').distinct().count()
 
     context = {
-        'herds': my_herds,
-        'cattle': my_cattle,
-        'sick_count': sick_count,
-        'total_count': my_cattle.count(),
+        'herds':       my_herds,
+        'cattle':      my_cattle,
+        'sick_count':  sick_count,
+        'total_count': total_count,
     }
     return render(request, 'dashboard.html', context)
 
-@login_required
+@role_required('AD', 'MZ')
 def changechip_view(request):
     query = request.GET.get('q', '').strip()
     search_type = request.GET.get('search_type', 'birk') # Default нь бирк
@@ -118,10 +132,16 @@ def changechip_view(request):
             changes.append(f"Чип ({old_chip} -> {new_chip})")
 
         if changes:
+            IDHistory.objects.create(
+                cow        = cow,
+                old_birk   = old_birk or '',
+                old_chip   = old_chip or '',
+                reason     = ', '.join(changes),
+                changed_by = request.user,
+            )
             cow.birk = new_birk
             cow.chip = new_chip
             cow.save()
-            # Өөрчлөлтийг нэгтгэж харуулах
             messages.success(request, f"Амжилттай өөрчлөгдлөө: {', '.join(changes)}")
             # ЧУХАЛ: Хайлтын утгыг ШИНЭ утгаар сольж redirect хийнэ
             # Ингэснээр хуудас дахин ачаалагдахад шинэ дугаараараа хайлт хийж мал олдсон байх болно
@@ -132,7 +152,7 @@ def changechip_view(request):
             return redirect(f"{request.path}?q={query}&search_type={search_type}")
     return render(request, 'changechip.html', {'cow': cow, 'query': query})
 
-@login_required
+@role_required('AD', 'MZ')
 def bulk_edit_cows(request):
     # Эхлээд бүх малаа авна. Хэрэв Cow.objects.all() хоосон бол хүснэгт хоосон байна.
     # data = request.GET.copy()
@@ -320,6 +340,7 @@ def export_movements_excel(request):
     wb.save(response)
     return response
 
+@role_required('AD', 'MZ')
 def mortality_dashboard(request):
     # Шүүлтүүр авах
     start_date = request.GET.get('start_date')
@@ -354,7 +375,7 @@ def mortality_dashboard(request):
     }
     return render(request, 'analytics/calf_mortality.html', context)
 
-@login_required
+@role_required('AD', 'ME')
 @transaction.atomic
 def add_vet_visit(request):
     # 1. Шүүлтүүрийн хэсэг: Одоо 'хэвийн' болон 'хэвийн биш' бүх малыг харуулна

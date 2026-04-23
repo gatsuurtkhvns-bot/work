@@ -40,6 +40,27 @@ class Users(AbstractUser): # AbstractUser-аас удамшуулна
     role = models.CharField(max_length=4, choices = ROLE_IN_CHOICES, default=ROLE_MALCHIN)
     phone = models.CharField(max_length=20, blank=True, null=True)
     
+    VET_ALLOWED_MODELS = {'vaccine', 'parasite', 'healthrecord', 'diagnosis', 'livestockexit'}
+
+    def has_module_perms(self, app_label):
+        if self.is_active and self.is_superuser:
+            return True
+        if self.is_active and self.role == 'ME':
+            return app_label == 'cow'
+        return super().has_module_perms(app_label)
+
+    def has_perm(self, perm, obj=None):
+        if self.is_active and self.is_superuser:
+            return True
+        if self.is_active and self.role == 'ME':
+            parts = perm.split('.')
+            if len(parts) == 2:
+                action_model = parts[1]  # жишээ: 'view_healthrecord'
+                if any(action_model.endswith(m) for m in self.VET_ALLOWED_MODELS):
+                    return True
+            return False
+        return super().has_perm(perm, obj)
+
     class Meta:
         verbose_name = "Ажилчин"
         verbose_name_plural = "Бүртгэл Ажилчид"

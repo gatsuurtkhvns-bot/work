@@ -1,4 +1,10 @@
 from django.contrib import admin
+
+def is_vet(user):
+    return hasattr(user, 'role') and user.role == 'ME'
+
+def is_admin_or_zuich(user):
+    return hasattr(user, 'role') and user.role in ('AD', 'MZ')
 from django.utils.html import format_html
 from import_export import resources, fields
 from import_export.widgets import ForeignKeyWidget
@@ -187,7 +193,18 @@ class InseminationAdmin(admin.ModelAdmin):
 class HealthRecordAdmin(admin.ModelAdmin):
     list_display = ('cattle', 'diagnosis', 'status', 'discovered_date', 'recovered_date')
     list_filter = ('status', 'discovered_date')
-    search_fields = ('cattle__chip', 'diagnosis')
+    search_fields = ('cattle__chip', 'diagnosis__name')
+
+    def has_module_perms(self, request, app_label=None):
+        return request.user.is_superuser or request.user.role in ('AD', 'ME')
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser or request.user.role in ('AD', 'ME')
+    def has_add_permission(self, request):
+        return request.user.is_superuser or request.user.role in ('AD', 'ME')
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser or request.user.role in ('AD', 'ME')
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser or request.user.role in ('AD', 'ME')
 
 class WeightLogResource(resources.ModelResource):
     cow = fields.Field(column_name='EID', attribute='cattle', widget=ForeignKeyWidget(Cow, 'chip'))
@@ -229,20 +246,44 @@ class LivestockExitAdmin(admin.ModelAdmin):
     list_filter = ('exit_type', 'date')
     search_fields = ('document_no', 'cow__chip')
     
-    # Зөвхөн харах эрхтэй болгох (Акт нэгэнт үйлдсэн бол засахгүй)
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser or request.user.role in ('AD', 'ME')
+    def has_add_permission(self, request):
+        return request.user.is_superuser or request.user.role in ('AD', 'ME')
     def has_change_permission(self, request, obj=None):
-        return False
+        return request.user.is_superuser or request.user.role in ('AD', 'ME')
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser or request.user.role in ('AD', 'ME')
     
+def _vet_full_access(cls):
+    """Малын эмч болон Админ бүрэн эрхтэй"""
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser or request.user.role in ('AD', 'ME')
+    def has_add_permission(self, request):
+        return request.user.is_superuser or request.user.role in ('AD', 'ME')
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser or request.user.role in ('AD', 'ME')
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser or request.user.role in ('AD', 'ME')
+    cls.has_view_permission   = has_view_permission
+    cls.has_add_permission    = has_add_permission
+    cls.has_change_permission = has_change_permission
+    cls.has_delete_permission = has_delete_permission
+    return cls
+
+@_vet_full_access
 @admin.register(Diagnosis)
 class DiagnosisAdmin(admin.ModelAdmin):
     list_display = ('name', 'created_at')
     search_fields = ('name',)
 
+@_vet_full_access
 @admin.register(Vaccine)
 class VaccineAdmin(admin.ModelAdmin):
     list_display = ('name', 'manufacturer')
     search_fields = ('name',)
 
+@_vet_full_access
 @admin.register(Parasite)
 class ParasiteAdmin(admin.ModelAdmin):
     list_display = ('name', 'manufacturer')

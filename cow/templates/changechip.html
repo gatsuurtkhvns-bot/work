@@ -54,6 +54,39 @@
             <span>⚠️</span> <strong>{{ query }}</strong> гэсэн {% if search_type == 'chip' %}чиптэй{% else %}бирктэй{% endif %} мал олдсонгүй.
         </div>
         {% endif %}
+
+        {% if cow and cow.id_history.all %}
+        <div class="mt-6">
+            <h3 class="text-sm font-bold text-gray-600 uppercase tracking-wider mb-3 flex items-center gap-2">
+                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                Өөрчлөлтийн түүх
+            </h3>
+            <table class="w-full text-sm border-collapse">
+                <thead>
+                    <tr class="bg-gray-50">
+                        <th class="text-left px-3 py-2 text-xs font-bold text-gray-500 border border-gray-200">Огноо</th>
+                        <th class="text-left px-3 py-2 text-xs font-bold text-gray-500 border border-gray-200">Хуучин бирк</th>
+                        <th class="text-left px-3 py-2 text-xs font-bold text-gray-500 border border-gray-200">Хуучин чип</th>
+                        <th class="text-left px-3 py-2 text-xs font-bold text-gray-500 border border-gray-200">Өөрчлөлт</th>
+                        <th class="text-left px-3 py-2 text-xs font-bold text-gray-500 border border-gray-200">Хийсэн хүн</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for h in cow.id_history.all %}
+                    <tr class="hover:bg-gray-50 border border-gray-200">
+                        <td class="px-3 py-2 text-gray-600">{{ h.change_date|date:"Y.m.d H:i" }}</td>
+                        <td class="px-3 py-2 font-bold">{{ h.old_birk|default:"—" }}</td>
+                        <td class="px-3 py-2 font-bold">{{ h.old_chip|default:"—" }}</td>
+                        <td class="px-3 py-2 text-gray-600">{{ h.reason }}</td>
+                        <td class="px-3 py-2 text-gray-600">{{ h.changed_by.get_full_name|default:h.changed_by.username }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
     </div>
     
     <div class="max-w-2xl mx-auto mt-5">

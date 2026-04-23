@@ -157,6 +157,7 @@ INTERNAL_IPS = [
 
 LOGIN_URL = 'login'              # Нэвтрэх хуудасны URL нэр
 LOGIN_REDIRECT_URL = 'dashboard' # Нэвтэрсний дараа очих газар
+LOGOUT_REDIRECT_URL = 'login'    # Гарсны дараа login хуудас руу очих
 
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 14  # 14 хоног
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True   # Browser хаагдахад session дуусна
@@ -176,5 +177,5 @@ DEBUG_TOOLBAR_PANELS = [
     'debug_toolbar.panels.cache.CachePanel',
     'debug_toolbar.panels.signals.SignalsPanel',
     'debug_toolbar.panels.logging.LoggingPanel',  # <--- Энэ мөр заавал байх ёстой
-    'debug_toolbar.panels.redirects.RedirectsPanel',
+    # 'debug_toolbar.panels.redirects.RedirectsPanel',  # redirect-ийг барьдаг тул унтраасан
 ]

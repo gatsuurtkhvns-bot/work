@@ -3,16 +3,68 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
     <title>МАА Систем - Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
 <body class="bg-gray-100 font-sans">
 
+    <!-- Navbar -->
+    <nav class="bg-white border-b shadow-sm px-5 py-2.5 flex items-center justify-between">
+        <h1 class="text-sm font-bold text-gray-700">МАА-н Удирдлагын Систем</h1>
+
+        <!-- Profile dropdown -->
+        <div class="relative" id="profile-menu">
+            <button onclick="toggleProfile()" class="flex items-center gap-2 px-3 py-1.5 rounded-xl hover:bg-gray-100 transition-all">
+                <div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-sm font-bold">
+                    {{ user.username|first|upper }}
+                </div>
+                <div class="text-left hidden sm:block">
+                    <p class="text-xs font-semibold text-gray-700 leading-none">{{ user.get_full_name|default:user.username }}</p>
+                    <p class="text-xs text-gray-400 mt-0.5">{{ user.get_role_display }}</p>
+                </div>
+                <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                </svg>
+            </button>
+
+            <div id="profile-dropdown" class="hidden absolute right-0 mt-1 w-48 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-50">
+                <div class="px-4 py-2.5 border-b border-gray-100">
+                    <p class="text-xs font-bold text-gray-800">{{ user.get_full_name|default:user.username }}</p>
+                    <p class="text-xs text-gray-400">{{ user.get_role_display }}</p>
+                </div>
+                <form method="post" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors mt-1">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h5a2 2 0 012 2v1"/>
+                        </svg>
+                        Системээс гарах
+                    </button>
+                </form>
+            </div>
+        </div>
+    </nav>
+
     <div class="container mx-auto px-4 py-10">
         <h1 class="text-3xl font-bold text-gray-800 mb-8 text-center">МАА-н Удирдлагын Систем</h1>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">    
+        {% if messages %}
+        <div class="max-w-xl mx-auto mb-6">
+            {% for msg in messages %}
+            <div class="px-4 py-3 rounded-xl text-sm font-bold bg-red-100 text-red-700 border border-red-200">
+                <i class="fa-solid fa-circle-exclamation mr-2"></i>{{ msg }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Админ + Мал зүйч хэсэг -->
+        {% if user.role == 'AD' or user.role == 'MZ' %}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+
+            {% if user.role == 'AD' %}
             <a href="/admin/" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-blue-600">
                 <div class="text-blue-600 text-5xl mb-4 group-hover:scale-110 transition-transform">
                     <i class="fa-solid fa-user-shield"></i>
@@ -20,12 +72,13 @@
                 <h2 class="text-xl font-bold text-gray-800">Админ хэсэг</h2>
                 <p class="text-gray-500 text-sm mt-2">Системийн бүх өгөгдлийг удирдах</p>
             </a>
-            
+            {% endif %}
+
             <a href="{% url 'changechip' %}" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-green-600">
                 <div class="text-green-600 text-5xl mb-4 group-hover:scale-110 transition-transform">
-                    <i class="fa-solid fa-search"></i>
+                    <i class="fa-solid fa-magnifying-glass"></i>
                 </div>
-                <h2 class="text-xl font-bold text-gray-800">Малыг бирк,чипээр хайх</h2>
+                <h2 class="text-xl font-bold text-gray-800">Малыг бирк, чипээр хайх</h2>
                 <p class="text-gray-500 text-sm mt-2">Малын бирк эсвэл чип солих</p>
             </a>
 
@@ -45,9 +98,22 @@
                 <p class="text-gray-500 text-sm mt-2">График мэдээллүүд</p>
             </a>
         </div>
+        {% endif %}
 
-        <h1 class="mb-8 text-center"></h1>
-        <div class="grid grid-cols-1 md:grid-cols-2  lg:grid-cols-3 gap-6">    
+        <!-- Малын эмч + Админ хэсэг -->
+        {% if user.role == 'AD' or user.role == 'ME' %}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+
+            {% if user.role == 'ME' %}
+            <a href="/admin/" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-blue-400">
+                <div class="text-blue-400 text-5xl mb-4 group-hover:scale-110 transition-transform">
+                    <i class="fa-solid fa-notes-medical"></i>
+                </div>
+                <h2 class="text-xl font-bold text-gray-800">Эмнэлгийн бүртгэл</h2>
+                <p class="text-gray-500 text-sm mt-2">Вакцин, туулга, өвчлөл, онош удирдах</p>
+            </a>
+            {% endif %}
+
             <a href="{% url 'add_vet_visit' %}" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-green-300">
                 <div class="text-green-500 text-5xl mb-4 group-hover:scale-110 transition-transform">
                     <i class="fa-solid fa-user-doctor"></i>
@@ -55,25 +121,30 @@
                 <h2 class="text-xl font-bold text-gray-800">Малын эмч</h2>
                 <p class="text-gray-500 text-sm mt-2">Малын эмч малд хийсэн эмчилгээ</p>
             </a>
-
-            <a href="#" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-indigo-300">
-                <div class="text-orange-500 text-5xl mb-4 group-hover:scale-110 transition-transform">
-                    <i class="fa-solid fa-user"></i>
-                </div>
-                <h2 class="text-xl font-bold text-gray-800">Мал зүйч</h2>
-                <p class="text-gray-500 text-sm mt-2">Бүх малын жагсаалт харах</p>
-            </a>
-
-            <a href="#" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-purple-300">
-                <div class="text-purple-500 text-5xl mb-4 group-hover:scale-110 transition-transform">
-                    <i class="fa-solid fa-user"></i>
-                </div>
-                <h2 class="text-xl font-bold text-gray-800">Малчин</h2>
-                <p class="text-gray-500 text-sm mt-2">Сар бүрийн хөдөлгөөний тайлан</p>
-            </a>
-
         </div>
+        {% endif %}
+
+        <!-- Эрхгүй хэрэглэгч -->
+        {% if user.role != 'AD' and user.role != 'MZ' and user.role != 'ME' %}
+        <div class="max-w-md mx-auto text-center bg-white rounded-2xl shadow p-10">
+            <i class="fa-solid fa-lock text-5xl text-gray-300 mb-4"></i>
+            <h2 class="text-xl font-bold text-gray-600">Нэвтрэх эрх хязгаарлагдсан</h2>
+            <p class="text-gray-400 text-sm mt-2">Таны эрхэд зориулсан хэсэг одоохондоо байхгүй байна.</p>
+        </div>
+        {% endif %}
+
     </div>
+
+    <script>
+        function toggleProfile() {
+            document.getElementById('profile-dropdown').classList.toggle('hidden');
+        }
+        document.addEventListener('click', function(e) {
+            if (!document.getElementById('profile-menu').contains(e.target)) {
+                document.getElementById('profile-dropdown').classList.add('hidden');
+            }
+        });
+    </script>
 
 </body>
 </html>
