@@ -155,6 +155,14 @@ INTERNAL_IPS = [
     # ...
 ]
 
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = 'smtp.gmail.com'
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = env('EMAIL_HOST_USER')
+EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD')
+DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
+
 LOGIN_URL = 'login'              # Нэвтрэх хуудасны URL нэр
 LOGIN_REDIRECT_URL = 'dashboard' # Нэвтэрсний дараа очих газар
 LOGOUT_REDIRECT_URL = 'login'    # Гарсны дараа login хуудас руу очих
