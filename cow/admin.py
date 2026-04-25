@@ -15,8 +15,9 @@ from django.utils.translation import gettext_lazy as _
 
 @admin.register(Users)
 class UsersAdmin(admin.ModelAdmin):
-    list_display = ('username', 'first_name', 'last_name', 'role', 'phone') 
+    list_display = ('username', 'first_name', 'last_name', 'role', 'phone', 'email')
     list_filter = ('role', 'gender')
+    search_fields = ('username', 'email')
 
 # 1. Олдохгүй бол алдаа заадаггүй шинэ Вижет үүсгэх
 class SafeForeignKeyWidget(ForeignKeyWidget):

@@ -257,18 +257,21 @@
         <div class="max-w-6xl mx-auto mt-6 space-y-2">
 
             {% if overdue_followups %}
-            <div class="bg-red-50 border border-red-300 rounded-xl px-4 py-3">
-                <div class="flex items-center gap-2 font-bold text-red-700 text-sm mb-2">
-                    <i class="fa-solid fa-triangle-exclamation"></i>
-                    Хоцорсон үзлэг — {{ overdue_followups|length }} мал
-                </div>
-                <div class="space-y-1">
+            <div class="bg-red-50 border border-red-300 rounded-xl overflow-hidden">
+                <button onclick="toggleReminder('overdue')" class="w-full flex items-center justify-between px-4 py-2.5 hover:bg-red-100 transition-colors">
+                    <span class="flex items-center gap-2 font-bold text-red-700 text-sm">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        Хоцорсон үзлэг — {{ overdue_followups|length }} мал
+                    </span>
+                    <i id="icon-overdue" class="fa-solid fa-chevron-down text-red-400 text-xs transition-transform"></i>
+                </button>
+                <div id="body-overdue" class="hidden px-4 pb-3 space-y-1">
                 {% for r in overdue_followups %}
                 <div class="flex items-center gap-3 text-xs text-red-800 bg-red-100 rounded-lg px-3 py-1.5">
                     <span class="font-bold">{{ r.cattle.chip|default:r.cattle.birk }}</span>
-                    <span class="text-red-500">|</span>
+                    <span class="text-red-400">|</span>
                     <span>{{ r.diagnosis.name|default:"—" }}</span>
-                    <span class="text-red-500">|</span>
+                    <span class="text-red-400">|</span>
                     <span>Үзлэгийн огноо: <strong>{{ r.follow_up_date|date:"Y.m.d" }}</strong></span>
                     <span class="ml-auto bg-red-200 text-red-700 rounded px-2 py-0.5 font-bold">{{ r.cattle.herd.name|default:"—" }}</span>
                 </div>
@@ -278,18 +281,21 @@
             {% endif %}
 
             {% if followup_reminders %}
-            <div class="bg-yellow-50 border border-yellow-300 rounded-xl px-4 py-3">
-                <div class="flex items-center gap-2 font-bold text-yellow-700 text-sm mb-2">
-                    <i class="fa-solid fa-clock"></i>
-                    7 хоногийн дотор дахин үзлэг — {{ followup_reminders|length }} мал
-                </div>
-                <div class="space-y-1">
+            <div class="bg-yellow-50 border border-yellow-300 rounded-xl overflow-hidden">
+                <button onclick="toggleReminder('followup')" class="w-full flex items-center justify-between px-4 py-2.5 hover:bg-yellow-100 transition-colors">
+                    <span class="flex items-center gap-2 font-bold text-yellow-700 text-sm">
+                        <i class="fa-solid fa-clock"></i>
+                        7 хоногийн дотор дахин үзлэг — {{ followup_reminders|length }} мал
+                    </span>
+                    <i id="icon-followup" class="fa-solid fa-chevron-down text-yellow-400 text-xs transition-transform"></i>
+                </button>
+                <div id="body-followup" class="hidden px-4 pb-3 space-y-1">
                 {% for r in followup_reminders %}
                 <div class="flex items-center gap-3 text-xs text-yellow-800 bg-yellow-100 rounded-lg px-3 py-1.5">
                     <span class="font-bold">{{ r.cattle.chip|default:r.cattle.birk }}</span>
-                    <span class="text-yellow-500">|</span>
+                    <span class="text-yellow-400">|</span>
                     <span>{{ r.diagnosis.name|default:"—" }}</span>
-                    <span class="text-yellow-500">|</span>
+                    <span class="text-yellow-400">|</span>
                     <span>Үзлэгийн огноо: <strong>{{ r.follow_up_date|date:"Y.m.d" }}</strong></span>
                     <span class="ml-auto bg-yellow-200 text-yellow-700 rounded px-2 py-0.5 font-bold">{{ r.cattle.herd.name|default:"—" }}</span>
                 </div>
@@ -299,12 +305,15 @@
             {% endif %}
 
             {% if parasite_reminders %}
-            <div class="bg-blue-50 border border-blue-300 rounded-xl px-4 py-3">
-                <div class="flex items-center gap-2 font-bold text-blue-700 text-sm mb-2">
-                    <i class="fa-solid fa-syringe"></i>
-                    7 хоногийн дотор паразитын давтан эмчилгээ — {{ parasite_reminders|length }} мал
-                </div>
-                <div class="space-y-1">
+            <div class="bg-blue-50 border border-blue-300 rounded-xl overflow-hidden">
+                <button onclick="toggleReminder('parasite')" class="w-full flex items-center justify-between px-4 py-2.5 hover:bg-blue-100 transition-colors">
+                    <span class="flex items-center gap-2 font-bold text-blue-700 text-sm">
+                        <i class="fa-solid fa-syringe"></i>
+                        7 хоногийн дотор паразитын давтан эмчилгээ — {{ parasite_reminders|length }} мал
+                    </span>
+                    <i id="icon-parasite" class="fa-solid fa-chevron-down text-blue-400 text-xs transition-transform"></i>
+                </button>
+                <div id="body-parasite" class="hidden px-4 pb-3 space-y-1">
                 {% for r in parasite_reminders %}
                 <div class="flex items-center gap-3 text-xs text-blue-800 bg-blue-100 rounded-lg px-3 py-1.5">
                     <span class="font-bold">{{ r.cattle.chip|default:r.cattle.birk }}</span>
@@ -320,6 +329,15 @@
             {% endif %}
 
         </div>
+
+        <script>
+        function toggleReminder(key) {
+            const body = document.getElementById('body-' + key);
+            const icon = document.getElementById('icon-' + key);
+            body.classList.toggle('hidden');
+            icon.style.transform = body.classList.contains('hidden') ? '' : 'rotate(180deg)';
+        }
+        </script>
         {% endif %}
 
         <div class="max-w-6xl mx-auto mt-12 mb-20">
@@ -617,7 +635,7 @@
                                                 </div>
                                             </td>
                                             <td class="px-5 py-3 text-center">
-                                                <a href="{% url 'exit_act_pdf' exit.id %}"
+                                                <a href="{% url 'exit_act_pdf' exit.id %}" target="_blank"
                                                 class="inline-flex items-center gap-1 bg-gray-800 hover:bg-gray-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm">
                                                     <i class="fa-solid fa-file-pdf text-red-300"></i> PDF
                                                 </a>

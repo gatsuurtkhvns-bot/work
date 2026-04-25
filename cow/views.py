@@ -198,32 +198,26 @@ def bulk_edit_cows(request):
 
     # 3. Formset үүсгэх (Одоо WeightLog учраас weight, note хоёулаа олдоно)
     # WeightFormSet = modelformset_factory(WeightLog, fields=('weight', 'note'), extra=0)
-    CowFormSet = modelformset_factory(Cow, fields=('herd', 'breed', 'gender', 'color'), extra=0)
+    CowFormSet = modelformset_factory(Cow, fields=('herd', 'gender', 'color'), extra=0)
 
     if request.method == 'POST':
         formset = CowFormSet(request.POST, queryset=cow_filter.qs)
         if formset.is_valid():
-            # Хадгалахаас өмнө өөрчлөлтийг шалгахын тулд commit=False ашиглана
             instances = formset.save(commit=False)
-
             for instance in instances:
-                # Баазад байгаа хуучин өгөгдлийг авах
                 old_instance = Cow.objects.get(pk=instance.pk)
-
-                # Хэрэв сүрэг нь өөрчлөгдсөн байвал түүх хадгална
                 if old_instance.herd != instance.herd:
                     HerdMovement.objects.create(
                         cow=instance,
                         from_herd=old_instance.herd,
                         to_herd=instance.herd
                     )
-
-                instance.save() # Үндсэн мэдээллийг хадгалах
-
-            # Хэрэв устгах тохиолдол байвал (deletions)
+                instance.save()
             formset.save_m2m()
-
+            messages.success(request, f"{len(instances)} малын мэдээлэл хадгалагдлаа.")
             return redirect(request.get_full_path())
+        else:
+            messages.error(request, "Хадгалахад алдаа гарлаа. Талбаруудыг шалгана уу.")
     else:
         formset = CowFormSet(queryset=cow_filter.qs)
 
@@ -309,7 +303,9 @@ def export_movements_excel(request):
     start_date = request.GET.get('start_date')
     end_date = request.GET.get('end_date')
 
-    movements = HerdMovement.objects.filter(cow_id__in=cow_ids)
+    movements = HerdMovement.objects.select_related('cow', 'from_herd', 'to_herd').all()
+    if cow_ids:
+        movements = movements.filter(cow_id__in=cow_ids)
 
     # ЭНД ЗАСАХ: created_at -> date_changed
     if start_date:
@@ -321,18 +317,19 @@ def export_movements_excel(request):
     ws = wb.active
     ws.title = "Шилжилт хөдөлгөөн"
 
-    columns = ['Бирк', 'Чип', 'Хуучин сүрэг', 'Шинэ сүрэг', 'Огноо']
+    columns = ['Бирк', 'Чип', 'Хуучин сүрэг', 'Шинэ сүрэг', 'Огноо', 'Одоогийн төлөв']
     ws.append(columns)
 
     for m in movements:
-        # ЭНД БАС ЗАСАХ: created_at -> date_changed
         move_date = m.date_changed.strftime("%Y-%m-%d %H:%M") if m.date_changed else ""
+        state = m.cow.state if m.cow else ""
         ws.append([
-            m.cow.birk,
-            m.cow.chip,
-            str(m.from_herd),
-            str(m.to_herd),
-            move_date
+            m.cow.birk if m.cow else "",
+            m.cow.chip if m.cow else "",
+            str(m.from_herd) if m.from_herd else "",
+            str(m.to_herd) if m.to_herd else "",
+            move_date,
+            state,
         ])
 
     response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -674,11 +671,7 @@ def print_mortality_act(request, exit_id):
     })
 
 def exit_act_pdf(request, exit_id):
-    """
-    Хорогдлын актыг PDF болгон татах.
-    xhtml2pdf суулгасан бол server-side PDF үүсгэнэ.
-    Суулгаагүй бол хэвлэх хуудсыг нээж auto-print ажиллуулна.
-    """
+    """Хорогдлын актыг шинэ таб дээр нээж browser-р хэвлэх"""
     exit_record = get_object_or_404(LivestockExit.objects.select_related(
         'cow', 'cow__herd', 'cow__breed', 'approved_by_vet', 'witness_malchin'
     ).prefetch_related('exit_images'), id=exit_id)
@@ -686,38 +679,11 @@ def exit_act_pdf(request, exit_id):
         cattle=exit_record.cow
     ).select_related('diagnosis').order_by('-discovered_date').first()
 
-    # xhtml2pdf ашиглан PDF үүсгэнэ
-    try:
-        from xhtml2pdf import pisa
-        from io import BytesIO
-        from django.template.loader import render_to_string
-
-        html_string = render_to_string('docs/mortality_act.html', {
-            'exit':        exit_record,
-            'last_health': last_health,
-            'today':       date.today(),
-            'pdf_mode':    True,
-        }, request=request)
-
-        buffer = BytesIO()
-        pisa_status = pisa.CreatePDF(html_string, dest=buffer, encoding='utf-8')
-
-        if not pisa_status.err:
-            buffer.seek(0)
-            filename = f"act_{exit_record.document_no}_{exit_record.date}.pdf"
-            response = HttpResponse(buffer, content_type='application/pdf')
-            response['Content-Disposition'] = f'attachment; filename="{filename}"'
-            return response
-    except ImportError:
-        pass  # xhtml2pdf байхгүй — доорх auto-print хуудсыг харуулна
-
-    # xhtml2pdf байхгүй эсвэл алдаа гарсан:
-    # auto_print=True дамжуулж хуудас нээгдэхэд шууд print dialog нээнэ
     return render(request, 'docs/mortality_act.html', {
         'exit':        exit_record,
         'last_health': last_health,
         'today':       date.today(),
-        'auto_print':  True,   # JS-д print dialog автоматаар нээх дохио
+        'auto_print':  True,
     })
 
 @login_required

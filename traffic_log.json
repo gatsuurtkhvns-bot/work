@@ -1,0 +1,772 @@
+[
+  {
+    "time": "2026-04-25T11:54:58.949002",
+    "method": "GET",
+    "path": "/",
+    "status": 302,
+    "duration_ms": 2.2,
+    "request_bytes": 0,
+    "response_bytes": 0,
+    "total_bytes": 0
+  },
+  {
+    "time": "2026-04-25T11:55:01.692446",
+    "method": "GET",
+    "path": "/dashboard/",
+    "status": 302,
+    "duration_ms": 2193.41,
+    "request_bytes": 0,
+    "response_bytes": 0,
+    "total_bytes": 0
+  },
+  {
+    "time": "2026-04-25T11:55:02.146292",
+    "method": "GET",
+    "path": "/login/",
+    "status": 200,
+    "duration_ms": 88.94,
+    "request_bytes": 0,
+    "response_bytes": 4558,
+    "total_bytes": 4558
+  },
+  {
+    "time": "2026-04-25T11:55:03.707412",
+    "method": "GET",
+    "path": "/favicon.ico",
+    "status": 404,
+    "duration_ms": 11.54,
+    "request_bytes": 0,
+    "response_bytes": 6994,
+    "total_bytes": 6994
+  },
+  {
+    "time": "2026-04-25T11:55:34.822980",
+    "method": "POST",
+    "path": "/login/",
+    "status": 200,
+    "duration_ms": 1184.42,
+    "request_bytes": 155,
+    "response_bytes": 4906,
+    "total_bytes": 5061
+  },
+  {
+    "time": "2026-04-25T11:55:55.857933",
+    "method": "POST",
+    "path": "/login/",
+    "status": 200,
+    "duration_ms": 1163.9,
+    "request_bytes": 120,
+    "response_bytes": 4906,
+    "total_bytes": 5026
+  },
+  {
+    "time": "2026-04-25T11:57:44.316637",
+    "method": "POST",
+    "path": "/login/",
+    "status": 302,
+    "duration_ms": 1374.96,
+    "request_bytes": 119,
+    "response_bytes": 0,
+    "total_bytes": 119
+  },
+  {
+    "time": "2026-04-25T11:57:44.829359",
+    "method": "GET",
+    "path": "/dashboard/",
+    "status": 200,
+    "duration_ms": 213.69,
+    "request_bytes": 0,
+    "response_bytes": 7294,
+    "total_bytes": 7294
+  },
+  {
+    "time": "2026-04-25T11:57:50.106596",
+    "method": "GET",
+    "path": "/admin/",
+    "status": 200,
+    "duration_ms": 406.8,
+    "request_bytes": 0,
+    "response_bytes": 18017,
+    "total_bytes": 18017
+  },
+  {
+    "time": "2026-04-25T11:57:54.680383",
+    "method": "GET",
+    "path": "/changechip/",
+    "status": 200,
+    "duration_ms": 239.79,
+    "request_bytes": 0,
+    "response_bytes": 8767,
+    "total_bytes": 8767
+  },
+  {
+    "time": "2026-04-25T11:57:58.745987",
+    "method": "GET",
+    "path": "/changechip/",
+    "status": 200,
+    "duration_ms": 248.8,
+    "request_bytes": 0,
+    "response_bytes": 11037,
+    "total_bytes": 11037
+  },
+  {
+    "time": "2026-04-25T11:58:11.950677",
+    "method": "POST",
+    "path": "/changechip/",
+    "status": 302,
+    "duration_ms": 239.52,
+    "request_bytes": 120,
+    "response_bytes": 0,
+    "total_bytes": 120
+  },
+  {
+    "time": "2026-04-25T11:58:12.459465",
+    "method": "GET",
+    "path": "/changechip/",
+    "status": 200,
+    "duration_ms": 104.71,
+    "request_bytes": 0,
+    "response_bytes": 13389,
+    "total_bytes": 13389
+  },
+  {
+    "time": "2026-04-25T11:58:18.226526",
+    "method": "GET",
+    "path": "/dashboard/",
+    "status": 200,
+    "duration_ms": 166.21,
+    "request_bytes": 0,
+    "response_bytes": 7294,
+    "total_bytes": 7294
+  },
+  {
+    "time": "2026-04-25T11:58:20.949797",
+    "method": "GET",
+    "path": "/mortality_dashboard/",
+    "status": 200,
+    "duration_ms": 124.25,
+    "request_bytes": 0,
+    "response_bytes": 8962,
+    "total_bytes": 8962
+  },
+  {
+    "time": "2026-04-25T11:58:23.946880",
+    "method": "GET",
+    "path": "/dashboard/",
+    "status": 200,
+    "duration_ms": 168.56,
+    "request_bytes": 0,
+    "response_bytes": 7294,
+    "total_bytes": 7294
+  },
+  {
+    "time": "2026-04-25T11:58:25.747024",
+    "method": "GET",
+    "path": "/bulk_edit_cows/",
+    "status": 200,
+    "duration_ms": 313.39,
+    "request_bytes": 0,
+    "response_bytes": 23399,
+    "total_bytes": 23399
+  },
+  {
+    "time": "2026-04-25T11:58:29.794857",
+    "method": "GET",
+    "path": "/bulk_edit_cows/",
+    "status": 200,
+    "duration_ms": 127.57,
+    "request_bytes": 0,
+    "response_bytes": 23399,
+    "total_bytes": 23399
+  },
+  {
+    "time": "2026-04-25T11:59:49.662233",
+    "method": "GET",
+    "path": "/bulk_edit_cows/",
+    "status": 200,
+    "duration_ms": 148.69,
+    "request_bytes": 0,
+    "response_bytes": 23399,
+    "total_bytes": 23399
+  },
+  {
+    "time": "2026-04-25T11:59:57.865549",
+    "method": "GET",
+    "path": "/bulk_edit_cows/",
+    "status": 200,
+    "duration_ms": 3547.5,
+    "request_bytes": 0,
+    "response_bytes": 559067,
+    "total_bytes": 559067
+  },
+  {
+    "time": "2026-04-25T12:01:00.365889",
+    "method": "GET",
+    "path": "/bulk_edit_cows/",
+    "status": 200,
+    "duration_ms": 42386.06,
+    "request_bytes": 0,
+    "response_bytes": 7559195,
+    "total_bytes": 7559195
+  },
+  {
+    "time": "2026-04-25T12:01:51.837702",
+    "method": "GET",
+    "path": "/bulk_edit_cows/",
+    "status": 200,
+    "duration_ms": 294.01,
+    "request_bytes": 0,
+    "response_bytes": 23399,
+    "total_bytes": 23399
+  },
+  {
+    "time": "2026-04-25T12:02:01.245475",
+    "method": "GET",
+    "path": "/bulk_edit_cows/",
+    "status": 200,
+    "duration_ms": 147.33,
+    "request_bytes": 0,
+    "response_bytes": 23399,
+    "total_bytes": 23399
+  },
+  {
+    "time": "2026-04-25T12:03:08.332294",
+    "method": "GET",
+    "path": "/bulk_edit_cows/",
+    "status": 200,
+    "duration_ms": 42554.86,
+    "request_bytes": 0,
+    "response_bytes": 7559195,
+    "total_bytes": 7559195
+  },
+  {
+    "time": "2026-04-25T12:04:41.886537",
+    "method": "GET",
+    "path": "/bulk_edit_cows/",
+    "status": 200,
+    "duration_ms": 1351.6,
+    "request_bytes": 0,
+    "response_bytes": 46655,
+    "total_bytes": 46655
+  },
+  {
+    "time": "2026-04-25T12:05:18.164969",
+    "method": "POST",
+    "path": "/bulk_edit_cows/",
+    "status": 200,
+    "duration_ms": 309.11,
+    "request_bytes": 3658,
+    "response_bytes": 46655,
+    "total_bytes": 50313
+  },
+  {
+    "time": "2026-04-25T12:05:48.652993",
+    "method": "GET",
+    "path": "/bulk_edit_cows/",
+    "status": 200,
+    "duration_ms": 1075.13,
+    "request_bytes": 0,
+    "response_bytes": 212114,
+    "total_bytes": 212114
+  },
+  {
+    "time": "2026-04-25T12:06:04.523963",
+    "method": "GET",
+    "path": "/dashboard/",
+    "status": 200,
+    "duration_ms": 115.64,
+    "request_bytes": 0,
+    "response_bytes": 7294,
+    "total_bytes": 7294
+  },
+  {
+    "time": "2026-04-25T12:06:07.120781",
+    "method": "GET",
+    "path": "/mortality_dashboard/",
+    "status": 200,
+    "duration_ms": 68.28,
+    "request_bytes": 0,
+    "response_bytes": 8962,
+    "total_bytes": 8962
+  },
+  {
+    "time": "2026-04-25T12:06:19.788003",
+    "method": "GET",
+    "path": "/mortality_dashboard/",
+    "status": 200,
+    "duration_ms": 132.62,
+    "request_bytes": 0,
+    "response_bytes": 8962,
+    "total_bytes": 8962
+  },
+  {
+    "time": "2026-04-25T12:06:36.454975",
+    "method": "GET",
+    "path": "/mortality_dashboard/",
+    "status": 200,
+    "duration_ms": 96.57,
+    "request_bytes": 0,
+    "response_bytes": 8962,
+    "total_bytes": 8962
+  },
+  {
+    "time": "2026-04-25T12:06:51.253962",
+    "method": "GET",
+    "path": "/dashboard/",
+    "status": 200,
+    "duration_ms": 118.82,
+    "request_bytes": 0,
+    "response_bytes": 7294,
+    "total_bytes": 7294
+  },
+  {
+    "time": "2026-04-25T12:06:54.727355",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 352.34,
+    "request_bytes": 0,
+    "response_bytes": 196398,
+    "total_bytes": 196398
+  },
+  {
+    "time": "2026-04-25T12:06:55.817253",
+    "method": "GET",
+    "path": "/media/health_records/cow_28897/record_63/3.jpg",
+    "status": 200,
+    "duration_ms": 10.73,
+    "request_bytes": 0,
+    "response_bytes": 0,
+    "total_bytes": 0
+  },
+  {
+    "time": "2026-04-25T12:06:55.837719",
+    "method": "GET",
+    "path": "/media/health_records/cow_28897/record_63/9.jpg",
+    "status": 200,
+    "duration_ms": 5.82,
+    "request_bytes": 0,
+    "response_bytes": 0,
+    "total_bytes": 0
+  },
+  {
+    "time": "2026-04-25T12:06:55.843212",
+    "method": "GET",
+    "path": "/media/exits/cow_28849/record_10/8.jpg",
+    "status": 200,
+    "duration_ms": 6.64,
+    "request_bytes": 0,
+    "response_bytes": 0,
+    "total_bytes": 0
+  },
+  {
+    "time": "2026-04-25T12:06:55.941643",
+    "method": "GET",
+    "path": "/media/exits/cow_28849/record_10/4.jpg",
+    "status": 200,
+    "duration_ms": 8.93,
+    "request_bytes": 0,
+    "response_bytes": 0,
+    "total_bytes": 0
+  },
+  {
+    "time": "2026-04-25T12:06:58.950792",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 429.33,
+    "request_bytes": 0,
+    "response_bytes": 196398,
+    "total_bytes": 196398
+  },
+  {
+    "time": "2026-04-25T12:07:17.683160",
+    "method": "GET",
+    "path": "/cow-search/",
+    "status": 200,
+    "duration_ms": 65.46,
+    "request_bytes": 0,
+    "response_bytes": 571,
+    "total_bytes": 571
+  },
+  {
+    "time": "2026-04-25T12:07:18.273132",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 242.56,
+    "request_bytes": 0,
+    "response_bytes": 196398,
+    "total_bytes": 196398
+  },
+  {
+    "time": "2026-04-25T12:07:25.691833",
+    "method": "GET",
+    "path": "/cow-search/",
+    "status": 200,
+    "duration_ms": 81.83,
+    "request_bytes": 0,
+    "response_bytes": 571,
+    "total_bytes": 571
+  },
+  {
+    "time": "2026-04-25T12:07:27.324180",
+    "method": "GET",
+    "path": "/cow-search/",
+    "status": 200,
+    "duration_ms": 77.98,
+    "request_bytes": 0,
+    "response_bytes": 12,
+    "total_bytes": 12
+  },
+  {
+    "time": "2026-04-25T12:07:29.265134",
+    "method": "GET",
+    "path": "/cow-search/",
+    "status": 200,
+    "duration_ms": 74.77,
+    "request_bytes": 0,
+    "response_bytes": 882,
+    "total_bytes": 882
+  },
+  {
+    "time": "2026-04-25T12:07:31.097816",
+    "method": "GET",
+    "path": "/cow-search/",
+    "status": 200,
+    "duration_ms": 60.95,
+    "request_bytes": 0,
+    "response_bytes": 12,
+    "total_bytes": 12
+  },
+  {
+    "time": "2026-04-25T12:07:32.767977",
+    "method": "GET",
+    "path": "/cow-search/",
+    "status": 200,
+    "duration_ms": 88.8,
+    "request_bytes": 0,
+    "response_bytes": 882,
+    "total_bytes": 882
+  },
+  {
+    "time": "2026-04-25T12:07:33.050018",
+    "method": "GET",
+    "path": "/cow-search/",
+    "status": 200,
+    "duration_ms": 62.6,
+    "request_bytes": 0,
+    "response_bytes": 571,
+    "total_bytes": 571
+  },
+  {
+    "time": "2026-04-25T12:07:55.028319",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 275.14,
+    "request_bytes": 0,
+    "response_bytes": 196398,
+    "total_bytes": 196398
+  },
+  {
+    "time": "2026-04-25T12:08:02.170686",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 398.59,
+    "request_bytes": 0,
+    "response_bytes": 196322,
+    "total_bytes": 196322
+  },
+  {
+    "time": "2026-04-25T12:08:19.892735",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 299.53,
+    "request_bytes": 0,
+    "response_bytes": 197073,
+    "total_bytes": 197073
+  },
+  {
+    "time": "2026-04-25T12:08:35.454273",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 248.22,
+    "request_bytes": 0,
+    "response_bytes": 132629,
+    "total_bytes": 132629
+  },
+  {
+    "time": "2026-04-25T12:08:53.610454",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 240.67,
+    "request_bytes": 0,
+    "response_bytes": 196398,
+    "total_bytes": 196398
+  },
+  {
+    "time": "2026-04-25T12:08:58.806187",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 254.86,
+    "request_bytes": 0,
+    "response_bytes": 132629,
+    "total_bytes": 132629
+  },
+  {
+    "time": "2026-04-25T12:09:09.467716",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 251.39,
+    "request_bytes": 0,
+    "response_bytes": 196183,
+    "total_bytes": 196183
+  },
+  {
+    "time": "2026-04-25T12:09:28.022102",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 244.85,
+    "request_bytes": 0,
+    "response_bytes": 196562,
+    "total_bytes": 196562
+  },
+  {
+    "time": "2026-04-25T12:10:12.575303",
+    "method": "POST",
+    "path": "/add_vet/",
+    "status": 302,
+    "duration_ms": 241.86,
+    "request_bytes": 1239,
+    "response_bytes": 0,
+    "total_bytes": 1239
+  },
+  {
+    "time": "2026-04-25T12:10:13.300473",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 263.71,
+    "request_bytes": 0,
+    "response_bytes": 204969,
+    "total_bytes": 204969
+  },
+  {
+    "time": "2026-04-25T12:10:33.378674",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 271.4,
+    "request_bytes": 0,
+    "response_bytes": 166650,
+    "total_bytes": 166650
+  },
+  {
+    "time": "2026-04-25T12:10:40.130512",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 292.62,
+    "request_bytes": 0,
+    "response_bytes": 199290,
+    "total_bytes": 199290
+  },
+  {
+    "time": "2026-04-25T12:10:50.863947",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 284.88,
+    "request_bytes": 0,
+    "response_bytes": 168949,
+    "total_bytes": 168949
+  },
+  {
+    "time": "2026-04-25T12:11:51.852956",
+    "method": "POST",
+    "path": "/add_vet/",
+    "status": 302,
+    "duration_ms": 391.91,
+    "request_bytes": 3164,
+    "response_bytes": 0,
+    "total_bytes": 3164
+  },
+  {
+    "time": "2026-04-25T12:11:52.783625",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 309.08,
+    "request_bytes": 0,
+    "response_bytes": 222142,
+    "total_bytes": 222142
+  },
+  {
+    "time": "2026-04-25T12:12:21.804349",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 243.77,
+    "request_bytes": 0,
+    "response_bytes": 158373,
+    "total_bytes": 158373
+  },
+  {
+    "time": "2026-04-25T12:12:30.885259",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 515.0,
+    "request_bytes": 0,
+    "response_bytes": 182486,
+    "total_bytes": 182486
+  },
+  {
+    "time": "2026-04-25T12:13:16.646023",
+    "method": "POST",
+    "path": "/add_vet/",
+    "status": 302,
+    "duration_ms": 202.98,
+    "request_bytes": 716,
+    "response_bytes": 0,
+    "total_bytes": 716
+  },
+  {
+    "time": "2026-04-25T12:13:17.581589",
+    "method": "GET",
+    "path": "/add_vet/",
+    "status": 200,
+    "duration_ms": 425.69,
+    "request_bytes": 0,
+    "response_bytes": 233627,
+    "total_bytes": 233627
+  },
+  {
+    "time": "2026-04-25T12:14:43.463463",
+    "method": "GET",
+    "path": "/bulk-illness-act/",
+    "status": 200,
+    "duration_ms": 1613.74,
+    "request_bytes": 0,
+    "response_bytes": 8174,
+    "total_bytes": 8174
+  },
+  {
+    "time": "2026-04-25T12:15:23.213096",
+    "method": "POST",
+    "path": "/universal-image-handler/upload/",
+    "status": 200,
+    "duration_ms": 79.39,
+    "request_bytes": 10152,
+    "response_bytes": 131,
+    "total_bytes": 10283
+  },
+  {
+    "time": "2026-04-25T12:15:23.624118",
+    "method": "GET",
+    "path": "/media/health_records/cow_27338/record_64/1.jpg",
+    "status": 200,
+    "duration_ms": 0.84,
+    "request_bytes": 0,
+    "response_bytes": 0,
+    "total_bytes": 0
+  },
+  {
+    "time": "2026-04-25T12:15:31.472915",
+    "method": "POST",
+    "path": "/universal-image-handler/upload/",
+    "status": 200,
+    "duration_ms": 66.77,
+    "request_bytes": 6025,
+    "response_bytes": 131,
+    "total_bytes": 6156
+  },
+  {
+    "time": "2026-04-25T12:15:31.768051",
+    "method": "GET",
+    "path": "/media/health_records/cow_27338/record_64/6.jpg",
+    "status": 200,
+    "duration_ms": 1.4,
+    "request_bytes": 0,
+    "response_bytes": 0,
+    "total_bytes": 0
+  },
+  {
+    "time": "2026-04-25T12:15:31.997286",
+    "method": "POST",
+    "path": "/universal-image-handler/upload/",
+    "status": 200,
+    "duration_ms": 71.34,
+    "request_bytes": 11694,
+    "response_bytes": 131,
+    "total_bytes": 11825
+  },
+  {
+    "time": "2026-04-25T12:15:32.328937",
+    "method": "GET",
+    "path": "/media/health_records/cow_27338/record_64/8.jpg",
+    "status": 200,
+    "duration_ms": 0.72,
+    "request_bytes": 0,
+    "response_bytes": 0,
+    "total_bytes": 0
+  },
+  {
+    "time": "2026-04-25T12:15:38.976468",
+    "method": "POST",
+    "path": "/universal-image-handler/update_caption/",
+    "status": 200,
+    "duration_ms": 71.51,
+    "request_bytes": 502,
+    "response_bytes": 17,
+    "total_bytes": 519
+  },
+  {
+    "time": "2026-04-25T12:15:42.587317",
+    "method": "POST",
+    "path": "/universal-image-handler/update_caption/",
+    "status": 200,
+    "duration_ms": 188.1,
+    "request_bytes": 502,
+    "response_bytes": 17,
+    "total_bytes": 519
+  },
+  {
+    "time": "2026-04-25T12:15:45.534572",
+    "method": "POST",
+    "path": "/universal-image-handler/update_caption/",
+    "status": 200,
+    "duration_ms": 77.32,
+    "request_bytes": 502,
+    "response_bytes": 17,
+    "total_bytes": 519
+  },
+  {
+    "time": "2026-04-25T12:16:08.767823",
+    "method": "GET",
+    "path": "/bulk-illness-act/",
+    "status": 200,
+    "duration_ms": 78.25,
+    "request_bytes": 0,
+    "response_bytes": 9705,
+    "total_bytes": 9705
+  },
+  {
+    "time": "2026-04-25T12:16:09.301957",
+    "method": "GET",
+    "path": "/media/health_records/cow_27338/record_64/6.jpg",
+    "status": 304,
+    "duration_ms": 3.1,
+    "request_bytes": 0,
+    "response_bytes": 0,
+    "total_bytes": 0
+  }
+]]

@@ -34,11 +34,13 @@ SECRET_KEY = env('SECRET_KEY')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.bool('DEBUG', default=False)
 
-ALLOWED_HOSTS = ['unconducive-elinor-slavish.ngrok-free.dev', 'localhost', '127.0.0.1']
+ALLOWED_HOSTS = ['.ngrok-free.app', '.ngrok-free.dev', '.ngrok.io', 'localhost', '127.0.0.1']
 
 # Ngrok-ийн хаягийг итгэмжлэгдсэн эх сурвалж гэж бүртгэнэ
 CSRF_TRUSTED_ORIGINS = [
-    'https://unconducive-elinor-slavish.ngrok-free.dev',
+    'https://*.ngrok-free.app',
+    'https://*.ngrok-free.dev',
+    'https://*.ngrok.io',
 ]
 
 AUTH_USER_MODEL = 'cow.Users'
@@ -67,6 +69,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'cow.middleware.TrafficMonitorMiddleware',
 ]
 
 ROOT_URLCONF = 'farmfront.urls'

@@ -90,9 +90,19 @@
                     </div> -->
             </form>
         <!-- </div> -->
+        {% if messages %}
+        <div class="max-w-7xl mx-auto mb-3">
+            {% for msg in messages %}
+            <div class="px-4 py-2 rounded-lg text-sm font-bold {% if msg.tags == 'success' %}bg-green-100 text-green-700 border border-green-200{% else %}bg-red-100 text-red-700 border border-red-200{% endif %}">
+                {{ msg }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
         <div class="max-w-7xl mx-auto flex flex-col lg:flex-row gap-6">
             <div class="lg:w-3/4">
-                <form method="post" enctype="multipart/form-data">
+                <form method="post" action="?{{ request.GET.urlencode }}" enctype="multipart/form-data">
                     {% csrf_token %}
                     {{ formset.management_form }}
                     <div style="margin-bottom: 10px; text-decoration: none;">
@@ -118,7 +128,7 @@
                         <tbody class="text-center border border-red-100">
                             {% for form in formset %}
                             <tr class="cow-row">
-                                <td class="p-1 border rounded"><input type="checkbox" name="selected" class="cow-checkbox"></td>
+                                <td class="p-1 border rounded"><input type="checkbox" name="selected" class="cow-checkbox" data-id="{{ form.instance.id }}"></td>
                                 <td class="p-1 border rounded">{{ form.instance.chip }} {{ form.id }}</td>
                                 <td class="p-1 border rounded">{{ form.instance.birk }}</td>
                                 <td class="p-1 border rounded">{% render_field form.herd %}</td>
@@ -160,9 +170,11 @@
                             <input type="date" id="end_date" class="border rounded p-1 text-sm">
                         </div>
                         <br>
-                        <button type="button" onclick="exportExcel()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md text-sm">
-                            Excel татах (Малын хөдөлгөөн)
-                        </button>
+                        <a id="export-btn" href="/export_movements/" target="_blank"
+                            class="block text-center bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md text-sm w-full">
+                            📥 Малын хөдөлгөөн Excel татах
+                        </a>
+                        <p class="text-xs text-gray-400 mt-1">Огноо сонгоогүй бол бүх хөдөлгөөн татагдана</p>
                     </div>
                 </div>
             </div>
@@ -179,53 +191,35 @@
         });
         
         document.addEventListener('change', function(e) {
-            if (e.target.tagName === 'SELECT' && (e.target.id.includes('-herd') || e.target.id.includes('-color'))) {
-                const currentRow = e.target.closest('.cow-row');
-                const currentCheckbox = currentRow.querySelector('.cow-checkbox');
+            if (e.target.tagName !== 'SELECT') return;
+            const isHerd  = e.target.id.includes('-herd');
+            const isColor = e.target.id.includes('-color');
+            if (!isHerd && !isColor) return;
 
-                if (currentCheckbox && currentCheckbox.checked) {
-                    const newValue = e.target.value;
-                    const fieldId = e.target.id;
-                    
-                    const suffix = fieldId.includes('-herd') ? '-herd' : '-color';
-                    const allRows = document.querySelectorAll('.cow-row');
-                    allRows.forEach(row => {
-                        const cb = row.querySelector('.cow-checkbox');
-                        if (cb && cb.checked) {
-                            const targetSelect = row.querySelector(`select[id$="${suffix}"]`);
-                            if (targetSelect) {
-                                targetSelect.value = newValue;
-                            }
-                        }
-                    });
-                }
-            }
+            const currentRow = e.target.closest('.cow-row');
+            if (!currentRow.querySelector('.cow-checkbox').checked) return;
+
+            const suffix   = isHerd ? '-herd' : '-color';
+            const newValue = e.target.value;
+
+            document.querySelectorAll('.cow-row').forEach(row => {
+                if (!row.querySelector('.cow-checkbox').checked) return;
+                const sel = row.querySelector(`select[id$="${suffix}"]`);
+                if (sel) sel.value = newValue;
+            });
         });
     </script>
     <script>
-    function exportExcel() {
-        const selectedCheckboxes = document.querySelectorAll('.cow-checkbox:checked');
-        const cowIds = Array.from(selectedCheckboxes).map(cb => {
-            // Чекбокс байгаа мөрнөөс ID-г нь олох (Жишээ нь form-ийн hidden ID-аас)
-            return cb.closest('tr').querySelector('input[name$="-id"]').value;
-        });
-
-        if (cowIds.length === 0) {
-            alert("Excel татахын тулд ядаж нэг мал сонгоно уу!");
-            return;
-        }
-
+    function updateExportUrl() {
         const start = document.getElementById('start_date').value;
         const end = document.getElementById('end_date').value;
-
-        // URL үүсгэж татах
-        let url = `/export_movements/?`;
-        cowIds.forEach(id => url += `cow_ids=${id}&`);
+        let url = '/export_movements/?';
         if (start) url += `start_date=${start}&`;
         if (end) url += `end_date=${end}&`;
-
-        window.location.href = url;
+        document.getElementById('export-btn').href = url;
     }
+    document.getElementById('start_date').addEventListener('change', updateExportUrl);
+    document.getElementById('end_date').addEventListener('change', updateExportUrl);
 
     async function updateStatus(id, status) {
         showLoader(); // Loader харуулах

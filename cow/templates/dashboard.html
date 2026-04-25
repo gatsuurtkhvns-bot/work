@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light">
     <title>МАА Систем - Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 </head>
 <body class="bg-gray-100 font-sans">
 
@@ -58,15 +58,7 @@
     <div class="container mx-auto px-4 py-10">
         <h1 class="text-3xl font-bold text-gray-800 mb-8 text-center">МАА-н Удирдлагын Систем</h1>
 
-        {% if messages %}
-        <div class="max-w-xl mx-auto mb-6">
-            {% for msg in messages %}
-            <div class="px-4 py-3 rounded-xl text-sm font-bold bg-red-100 text-red-700 border border-red-200">
-                <i class="fa-solid fa-circle-exclamation mr-2"></i>{{ msg }}
-            </div>
-            {% endfor %}
-        </div>
-        {% endif %}
+        {% for msg in messages %}{% endfor %}
 
         <!-- Админ + Мал зүйч хэсэг -->
         {% if user.role == 'AD' or user.role == 'MZ' %}
