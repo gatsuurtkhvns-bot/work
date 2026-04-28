@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+{% block breadcrumb %}
+<li aria-current="page">
+    <div class="flex items-center">
+        <svg class="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path></svg>
+        <span class="ml-1 text-sm font-bold text-gray-500 md:ml-2">Нядалгаа / Борлуулалтын түүх</span>
+    </div>
+</li>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto mt-4">
+
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+        <div>
+            <h2 class="text-xl font-bold text-gray-800">🔪 Нядалгаа / Борлуулалтын түүх</h2>
+            <p class="text-xs text-gray-500 mt-0.5">Товлосон болон хийгдсэн бүртгэлийн жагсаалт</p>
+        </div>
+        <div class="flex gap-2">
+            <a href="{% url 'slaughter_plan' %}" class="bg-red-600 hover:bg-red-700 text-white text-sm font-semibold px-4 py-2 rounded-lg">
+                + Шинэ товлолт
+            </a>
+            <a href="{% url 'export_slaughter_excel' %}{% if status_filter %}?status={{ status_filter }}{% endif %}"
+                class="bg-green-600 hover:bg-green-700 text-white text-sm font-semibold px-4 py-2 rounded-lg" target="_blank">
+                📥 Excel татах
+            </a>
+        </div>
+    </div>
+
+    {% if messages %}
+    <div class="mb-3 space-y-2">
+        {% for msg in messages %}
+        <div class="px-4 py-2 rounded-lg text-sm font-semibold {% if msg.tags == 'success' %}bg-green-100 text-green-700{% else %}bg-red-100 text-red-700{% endif %}">
+            {{ msg }}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Status tabs -->
+    <div class="flex gap-2 mb-4 flex-wrap">
+        <a href="?" class="px-4 py-1.5 rounded-full text-sm font-semibold {% if not status_filter %}bg-gray-800 text-white{% else %}bg-gray-100 text-gray-600 hover:bg-gray-200{% endif %}">
+            Бүгд
+        </a>
+        <a href="?status=planned" class="px-4 py-1.5 rounded-full text-sm font-semibold {% if status_filter == 'planned' %}bg-yellow-500 text-white{% else %}bg-yellow-100 text-yellow-700 hover:bg-yellow-200{% endif %}">
+            Товлосон
+        </a>
+        <a href="?status=done" class="px-4 py-1.5 rounded-full text-sm font-semibold {% if status_filter == 'done' %}bg-green-600 text-white{% else %}bg-green-100 text-green-700 hover:bg-green-200{% endif %}">
+            Хийгдсэн
+        </a>
+        <a href="?status=cancelled" class="px-4 py-1.5 rounded-full text-sm font-semibold {% if status_filter == 'cancelled' %}bg-gray-500 text-white{% else %}bg-gray-100 text-gray-500 hover:bg-gray-200{% endif %}">
+            Цуцалсан
+        </a>
+    </div>
+
+    <!-- Table -->
+    <div class="bg-white rounded-2xl shadow border border-gray-100 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+                    <tr>
+                        <th class="px-3 py-3 text-left">Чип</th>
+                        <th class="px-3 py-3 text-left">Бирк</th>
+                        <th class="px-3 py-3 text-left">Суурь</th>
+                        <th class="px-3 py-3 text-left">Хүйс</th>
+                        <th class="px-3 py-3 text-left">Нас (сар)</th>
+                        <th class="px-3 py-3 text-left">Үйлдэл</th>
+                        <th class="px-3 py-3 text-left">Товлосон огноо</th>
+                        <th class="px-3 py-3 text-left">Хийгдсэн огноо</th>
+                        <th class="px-3 py-3 text-left">Төлөв</th>
+                        <th class="px-3 py-3 text-left">Үнэ (₮)</th>
+                        <th class="px-3 py-3 text-left">Тэмдэглэл</th>
+                        <th class="px-3 py-3 text-left">Товлосон</th>
+                        <th class="px-3 py-3 text-left">Үйлдэл</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for plan in plans %}
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-3 py-2.5 font-mono text-gray-700">{{ plan.cow.chip|default:"—" }}</td>
+                        <td class="px-3 py-2.5 font-mono text-gray-600">{{ plan.cow.birk|default:"—" }}</td>
+                        <td class="px-3 py-2.5 text-gray-600">{{ plan.cow.herd }}</td>
+                        <td class="px-3 py-2.5 text-gray-600">{{ plan.cow.gender }}</td>
+                        <td class="px-3 py-2.5 text-gray-600">{{ plan.cow.age_in_months }}</td>
+                        <td class="px-3 py-2.5">
+                            {% if plan.action_type == 'SLAUGHTER' %}
+                            <span class="bg-red-100 text-red-700 text-xs font-bold px-2 py-0.5 rounded-full">🔪 Төхөөрөх</span>
+                            {% else %}
+                            <span class="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded-full">💰 Амьдаар</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-3 py-2.5 text-gray-600 whitespace-nowrap">{{ plan.scheduled_date }}</td>
+                        <td class="px-3 py-2.5 text-gray-500 whitespace-nowrap">{{ plan.actual_date|default:"—" }}</td>
+                        <td class="px-3 py-2.5">
+                            {% if plan.status == 'planned' %}
+                            <span class="bg-yellow-100 text-yellow-700 text-xs font-bold px-2 py-0.5 rounded-full">Товлосон</span>
+                            {% elif plan.status == 'done' %}
+                            <span class="bg-green-100 text-green-700 text-xs font-bold px-2 py-0.5 rounded-full">Хийгдсэн</span>
+                            {% else %}
+                            <span class="bg-gray-100 text-gray-500 text-xs font-bold px-2 py-0.5 rounded-full">Цуцалсан</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-3 py-2.5 text-gray-600">{% if plan.price %}{{ plan.price|floatformat:0 }}₮{% else %}—{% endif %}</td>
+                        <td class="px-3 py-2.5 text-gray-500 max-w-xs truncate" title="{{ plan.notes }}">{{ plan.notes|default:"—" }}</td>
+                        <td class="px-3 py-2.5 text-gray-500 text-xs whitespace-nowrap">
+                            {{ plan.created_by.get_full_name|default:plan.created_by.username }}<br>
+                            <span class="text-gray-400">{{ plan.created_at|date:"Y.m.d H:i" }}</span>
+                        </td>
+                        <td class="px-3 py-2.5">
+                            {% if plan.status == 'planned' %}
+                            <div class="flex flex-col gap-1.5 min-w-max">
+                                <!-- Mark as done -->
+                                <form method="post" action="{% url 'mark_slaughter_done' plan.pk %}" class="flex gap-1 items-center">
+                                    {% csrf_token %}
+                                    <input type="date" name="actual_date" value="{{ today }}"
+                                        class="text-xs border border-gray-300 rounded p-0.5 w-28">
+                                    <button type="submit"
+                                        class="text-xs bg-green-600 hover:bg-green-700 text-white font-semibold px-2 py-1 rounded whitespace-nowrap"
+                                        onclick="return confirm('Хийгдсэн болгох уу? Малын төлөв өөрчлөгдөнө.')">
+                                        ✓ Хийгдсэн
+                                    </button>
+                                </form>
+                                <!-- Cancel -->
+                                <form method="post" action="{% url 'cancel_slaughter_plan' plan.pk %}">
+                                    {% csrf_token %}
+                                    <button type="submit"
+                                        class="text-xs text-gray-400 hover:text-red-500 underline"
+                                        onclick="return confirm('Товлолтыг цуцлах уу?')">
+                                        Цуцлах
+                                    </button>
+                                </form>
+                            </div>
+                            {% else %}
+                            <span class="text-xs text-gray-300">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="13" class="px-4 py-10 text-center text-gray-400">Бүртгэл байхгүй байна.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

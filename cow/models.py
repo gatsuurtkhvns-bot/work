@@ -68,15 +68,41 @@ class Users(AbstractUser): # AbstractUser-аас удамшуулна
     def __str__(self):
         return f"{self.username} - {self.get_role_display()}"
 
+class AuditLog(models.Model):
+    ACTION_CHOICES = [
+        ('herd_move',      'Сүрэг шилжүүлсэн'),
+        ('color_change',   'Зүс өөрчилсөн'),
+        ('chip_change',    'Чип өөрчилсөн'),
+        ('birk_change',    'Бирк өөрчилсөн'),
+        ('vet_record',     'Эмнэлгийн бүртгэл'),
+        ('exit',           'Хорогдол бүртгэсэн'),
+        ('slaughter_plan', 'Нядалгаа/борлуулалт товлосон'),
+        ('slaughter_done', 'Нядалгаа/борлуулалт хийгдсэн'),
+    ]
+    user       = models.ForeignKey('Users', on_delete=models.SET_NULL, null=True, related_name='audit_logs')
+    action     = models.CharField(max_length=20, choices=ACTION_CHOICES)
+    cow        = models.ForeignKey('Cow', on_delete=models.SET_NULL, null=True, blank=True, related_name='audit_logs')
+    cow_repr   = models.CharField(max_length=100, blank=True)
+    details    = models.TextField(blank=True)
+    timestamp  = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-timestamp']
+        verbose_name = "Идэвхийн лог"
+        verbose_name_plural = "Идэвхийн логууд"
+
+    def __str__(self):
+        return f"{self.timestamp:%Y-%m-%d %H:%M} | {self.user} | {self.get_action_display()} | {self.cow_repr}"
+
 class Herd(models.Model):
     name = models.CharField(max_length=100) # Жишээ нь: "Улаан толгойн сүрэг"
     location = models.CharField(max_length=200, verbose_name="Бэлчээр бүс", blank=True, null=True)
     description = models.TextField(blank=True, null=True)
-    herders = models.ManyToManyField(Users, related_name='herds', verbose_name="Хариуцсан малчид")
+    herders = models.ManyToManyField(Users, related_name='herds', verbose_name="Хариуцсан малчид", blank=True)
     
     class Meta:
-        verbose_name = "Сүрэг"
-        verbose_name_plural = "Сүрэг зб"
+        verbose_name = "Суурь"
+        verbose_name_plural = "Суурь зб"
 
     def __str__(self):
         return self.name
@@ -248,7 +274,7 @@ class Cow(models.Model):
                     self.semen_id = None
         super().save(*args, **kwargs)
 
-    herd = models.ForeignKey('Herd', on_delete=models.CASCADE, related_name='cattle', verbose_name="Харьяалагдах сүрэг", null=True)
+    herd = models.ForeignKey('Herd', on_delete=models.PROTECT, related_name='cattle', verbose_name="Харьяалагдах суурь", null=True)
     breed = models.ForeignKey('Breed', on_delete=models.PROTECT, verbose_name="Үүлдэр", null=True)
     color = models.ForeignKey('Color', on_delete=models.PROTECT, verbose_name="Малын зүс", null=True)
     
@@ -513,6 +539,36 @@ class CalvingRecord(models.Model):
     mother = models.ForeignKey(Cow, on_delete=models.CASCADE, related_name='calvings')
     calving_date = models.DateField()
     status = models.CharField(choices=[('success', 'Амжилттай'), ('miscarriage', 'Хээл хаясан')], max_length=25,)
+
+class SlaughterSalePlan(models.Model):
+    ACTION_CHOICES = [
+        ('SLAUGHTER', 'Төхөөрөх'),
+        ('LIVE_SALE',  'Амьдаар борлуулах'),
+    ]
+    STATUS_CHOICES = [
+        ('planned',   'Товлосон'),
+        ('done',      'Хийгдсэн'),
+        ('cancelled', 'Цуцалсан'),
+    ]
+
+    cow            = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='slaughter_plans', verbose_name="Мал")
+    action_type    = models.CharField(max_length=20, choices=ACTION_CHOICES, verbose_name="Үйлдлийн төрөл")
+    scheduled_date = models.DateField(verbose_name="Товлосон огноо")
+    actual_date    = models.DateField(null=True, blank=True, verbose_name="Хийгдсэн огноо")
+    status         = models.CharField(max_length=20, choices=STATUS_CHOICES, default='planned', verbose_name="Төлөв")
+    price          = models.DecimalField(max_digits=12, decimal_places=0, null=True, blank=True, verbose_name="Үнэ (₮)")
+    notes          = models.TextField(blank=True, verbose_name="Тэмдэглэл")
+    created_by     = models.ForeignKey('Users', on_delete=models.SET_NULL, null=True, related_name='slaughter_plans')
+    created_at     = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Нядалгаа/Борлуулалтын төлөвлөгөө"
+        verbose_name_plural = "Нядалгаа/Борлуулалтын төлөвлөгөөнүүд"
+        ordering = ['-scheduled_date', '-created_at']
+
+    def __str__(self):
+        return f"{self.cow.chip} — {self.get_action_type_display()} ({self.scheduled_date})"
+
 
 @receiver(post_save, sender=HealthRecord)
 def handle_cow_status_on_health_record(sender, instance, **kwargs):

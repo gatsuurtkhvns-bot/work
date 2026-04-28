@@ -1,0 +1,144 @@
+{% extends 'base.html' %}
+{% block breadcrumb %}
+<li aria-current="page">
+    <div class="flex items-center">
+        <svg class="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path></svg>
+        <span class="ml-1 text-sm font-bold text-gray-500 md:ml-2">Давхардсан чип / бирк</span>
+    </div>
+</li>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto mt-6 space-y-8">
+
+    <div>
+        <h2 class="text-xl font-bold text-gray-800 mb-1">🔍 Давхардсан чип / бирк илрүүлэгч</h2>
+        <p class="text-xs text-gray-500">Ижил чип эсвэл бирктэй бүртгэгдсэн малын жагсаалт</p>
+    </div>
+
+    <!-- Хураангуй -->
+    <div class="grid grid-cols-2 gap-4">
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5 text-center">
+            <p class="text-xs font-bold text-gray-500 uppercase mb-1">Давхардсан чип</p>
+            <p class="text-4xl font-extrabold {% if chip_dup_count %}text-red-500{% else %}text-green-500{% endif %}">
+                {{ chip_dup_count }}
+            </p>
+            <p class="text-xs text-gray-400 mt-1">бүлэг</p>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-5 text-center">
+            <p class="text-xs font-bold text-gray-500 uppercase mb-1">Давхардсан бирк</p>
+            <p class="text-4xl font-extrabold {% if birk_dup_count %}text-red-500{% else %}text-green-500{% endif %}">
+                {{ birk_dup_count }}
+            </p>
+            <p class="text-xs text-gray-400 mt-1">бүлэг</p>
+        </div>
+    </div>
+
+    <!-- Давхардсан чип -->
+    {% if chip_groups %}
+    <div>
+        <h3 class="text-sm font-bold text-red-600 uppercase mb-3">⚠️ Давхардсан чип дугаар</h3>
+        <div class="space-y-4">
+            {% for chip, cows in chip_groups.items %}
+            <div class="bg-white rounded-xl border border-red-100 shadow-sm overflow-hidden">
+                <div class="bg-red-50 px-4 py-2 flex items-center gap-2">
+                    <span class="text-xs font-bold text-red-700 uppercase">Чип:</span>
+                    <span class="font-mono font-bold text-red-800">{{ chip }}</span>
+                    <span class="ml-auto text-xs text-red-500">{{ cows|length }} мал</span>
+                </div>
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-50 text-xs text-gray-500">
+                        <tr>
+                            <th class="px-4 py-2 text-left">ID</th>
+                            <th class="px-4 py-2 text-left">Бирк</th>
+                            <th class="px-4 py-2 text-left">Суурь</th>
+                            <th class="px-4 py-2 text-left">Хүйс</th>
+                            <th class="px-4 py-2 text-left">Төрсөн огноо</th>
+                            <th class="px-4 py-2 text-left">Төлөв</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for cow in cows %}
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-4 py-2 text-gray-400 text-xs">{{ cow.id }}</td>
+                            <td class="px-4 py-2 font-mono text-gray-700">{{ cow.birk|default:"—" }}</td>
+                            <td class="px-4 py-2 text-gray-600">{{ cow.herd|default:"—" }}</td>
+                            <td class="px-4 py-2 text-gray-600">{{ cow.gender }}</td>
+                            <td class="px-4 py-2 text-gray-600">{{ cow.birth_date|default:"—" }}</td>
+                            <td class="px-4 py-2">
+                                <span class="text-xs font-semibold px-2 py-0.5 rounded-full
+                                    {% if cow.state == 'хэвийн' %}bg-green-100 text-green-700
+                                    {% elif cow.state == 'үхсэн' %}bg-gray-100 text-gray-500
+                                    {% else %}bg-yellow-100 text-yellow-700{% endif %}">
+                                    {{ cow.state }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% else %}
+    <div class="bg-green-50 border border-green-200 rounded-xl px-5 py-4 text-sm text-green-700 font-semibold">
+        ✅ Давхардсан чип дугаар байхгүй байна.
+    </div>
+    {% endif %}
+
+    <!-- Давхардсан бирк -->
+    {% if birk_groups %}
+    <div>
+        <h3 class="text-sm font-bold text-orange-600 uppercase mb-3">⚠️ Давхардсан бирк дугаар</h3>
+        <div class="space-y-4">
+            {% for birk, cows in birk_groups.items %}
+            <div class="bg-white rounded-xl border border-orange-100 shadow-sm overflow-hidden">
+                <div class="bg-orange-50 px-4 py-2 flex items-center gap-2">
+                    <span class="text-xs font-bold text-orange-700 uppercase">Бирк:</span>
+                    <span class="font-mono font-bold text-orange-800">{{ birk }}</span>
+                    <span class="ml-auto text-xs text-orange-500">{{ cows|length }} мал</span>
+                </div>
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-50 text-xs text-gray-500">
+                        <tr>
+                            <th class="px-4 py-2 text-left">ID</th>
+                            <th class="px-4 py-2 text-left">Чип</th>
+                            <th class="px-4 py-2 text-left">Суурь</th>
+                            <th class="px-4 py-2 text-left">Хүйс</th>
+                            <th class="px-4 py-2 text-left">Төрсөн огноо</th>
+                            <th class="px-4 py-2 text-left">Төлөв</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for cow in cows %}
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-4 py-2 text-gray-400 text-xs">{{ cow.id }}</td>
+                            <td class="px-4 py-2 font-mono text-gray-700">{{ cow.chip|default:"—" }}</td>
+                            <td class="px-4 py-2 text-gray-600">{{ cow.herd|default:"—" }}</td>
+                            <td class="px-4 py-2 text-gray-600">{{ cow.gender }}</td>
+                            <td class="px-4 py-2 text-gray-600">{{ cow.birth_date|default:"—" }}</td>
+                            <td class="px-4 py-2">
+                                <span class="text-xs font-semibold px-2 py-0.5 rounded-full
+                                    {% if cow.state == 'хэвийн' %}bg-green-100 text-green-700
+                                    {% elif cow.state == 'үхсэн' %}bg-gray-100 text-gray-500
+                                    {% else %}bg-yellow-100 text-yellow-700{% endif %}">
+                                    {{ cow.state }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% else %}
+    <div class="bg-green-50 border border-green-200 rounded-xl px-5 py-4 text-sm text-green-700 font-semibold">
+        ✅ Давхардсан бирк дугаар байхгүй байна.
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

@@ -72,7 +72,7 @@
                         {% render_field filter.form.barren_cows class="w-full p-1 rounded-xl border border-gray-300 text-sm" %}
                     </div>
                     <div>
-                        <label class="block text-sm text-gray-500 mb-1">Эхтэйгээ нэг сүрэгт байгаа :</label>
+                        <label class="block text-sm text-gray-500 mb-1">Эхтэйгээ нэг суурьт байгаа :</label>
                         {% render_field filter.form.with_mother_in_herd class="w-full p-1 rounded-xl border border-gray-300 text-sm" %}
                     </div> 
                     <button type="submit" style="background: #007bff; color: white; margin-top: 5px; border: 2px solid #007bff; border-radius: 25px; cursor: pointer; width: 100%;" >
@@ -118,7 +118,7 @@
                                 </th>
                                 <th class="font-normal p-1 border rounded">Чип</th>
                                 <th class="font-normal p-1 border rounded">Бирк</th>
-                                <th class="font-normal p-1 border rounded">Сүрэг</th>
+                                <th class="font-normal p-1 border rounded">Суурь</th>
                                 <th class="font-normal p-1 border rounded">Зүс</th>
                                 <th class="font-normal p-1 border rounded">Хүйс </th>
                                 <th class="font-normal p-1 border rounded">Нас (сар) </th>
@@ -153,7 +153,7 @@
                         </tbody>
                     </table>
                     <br>
-                    <button type="submit" class="bg-blue-600 text-white px-8 py-2.5 rounded-lg hover:bg-blue-700 font-semibold transition-colors">Бүгдийг хадгалах</button>
+                    <button type="submit" onclick="return confirmSave(event)" class="bg-blue-600 text-white px-8 py-2.5 rounded-lg hover:bg-blue-700 font-semibold transition-colors">Бүгдийг хадгалах</button>
                     
                 </form>
             </div>
@@ -210,6 +210,11 @@
         });
     </script>
     <script>
+    function confirmSave(e) {
+        const total = document.querySelectorAll('.cow-row').length;
+        return confirm(`Нийт ${total} малын мэдээллийг хадгалах уу?`);
+    }
+
     function updateExportUrl() {
         const start = document.getElementById('start_date').value;
         const end = document.getElementById('end_date').value;

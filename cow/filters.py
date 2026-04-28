@@ -8,15 +8,15 @@ from django.utils import timezone
 class CowFilter(django_filters.FilterSet):
     # 1. Насаар шүүх (Хэрэглэгч тоо бичихэд birthday-ээр нь тооцож шүүнэ)
     age = django_filters.NumberFilter(
-        method='filter_by_age', 
+        method='filter_by_age',
         label="Нас",
         widget=django_filters.widgets.forms.Select(choices=[
             ('', 'Бүгд'),
-            (0, 'Тугал 0-0.8 сар'),
-            (1, 'Бяруу 0.8-18 сар'),
+            (0, 'Тугал 0-8 сар'),
+            (1, 'Бяруу 8-18 сар'),
             (2, 'Шүдлэн 18-24 сар'),
-            (3, 'Үнээ 36 сараас дээш'),
-            (4, 'Бух 36 сараас дээш'),
+            (3, 'Үнээ 24 сараас дээш'),
+            (4, 'Бух 24 сараас дээш'),
         ])
     )
     
@@ -124,13 +124,13 @@ class CowFilter(django_filters.FilterSet):
                 birth_date__lt=today - relativedelta(months=18)
             )
 
-        # 4. Үнээ 36+ сар (Энд хүйсийг шүүхгүй, зөвхөн огноогоор шүүнэ)
+        # 4. Үнээ 24+ сар
         elif val == 3:
-            return queryset.filter(birth_date__lte=today - relativedelta(months=36))
+            return queryset.filter(birth_date__lt=today - relativedelta(months=24))
 
-        # 5. Бух 36+ сар (Энд хүйсийг шүүхгүй, зөвхөн огноогоор шүүнэ)
+        # 5. Бух 24+ сар
         elif val == 4:
-            return queryset.filter(birth_date__lte=today - relativedelta(months=36))
+            return queryset.filter(birth_date__lt=today - relativedelta(months=24))
 
         return queryset
 

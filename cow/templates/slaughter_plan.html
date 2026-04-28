@@ -1,0 +1,202 @@
+{% extends 'base.html' %}
+{% block breadcrumb %}
+<li aria-current="page">
+    <div class="flex items-center">
+        <svg class="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path></svg>
+        <span class="ml-1 text-sm font-bold text-gray-500 md:ml-2">Нядалгаа / Борлуулалт товлох</span>
+    </div>
+</li>
+{% endblock %}
+
+{% block content %}
+{% load widget_tweaks %}
+
+<div class="text-center mb-6">
+    <h2 class="text-2xl font-extrabold text-gray-900">🔪 Нядалгаа / Борлуулалт товлох</h2>
+    <p class="text-sm text-gray-500 mt-1">Малыг сонгоод төхөөрөх эсвэл амьдаар борлуулах өдөр товлоно</p>
+</div>
+
+<!-- Filters -->
+<div class="max-w-6xl mx-auto mb-6 bg-white p-5 rounded-xl shadow-md">
+    <h3 class="text-base font-bold mb-3">🔍 Мал шүүж сонгох</h3>
+    <form method="get" class="grid grid-cols-2 md:grid-cols-4 gap-3 items-end">
+        <div>
+            <label class="block text-xs text-gray-500 mb-1">Суурь:</label>
+            {% render_field filter.form.herd class="w-full p-1.5 rounded-lg border border-gray-300 text-sm" %}
+        </div>
+        <div>
+            <label class="block text-xs text-gray-500 mb-1">Хүйс:</label>
+            {% render_field filter.form.gender class="w-full p-1.5 rounded-lg border border-gray-300 text-sm" %}
+        </div>
+        <div>
+            <label class="block text-xs text-gray-500 mb-1">Нас:</label>
+            {% render_field filter.form.age class="w-full p-1.5 rounded-lg border border-gray-300 text-sm" %}
+        </div>
+        <div>
+            <label class="block text-xs text-gray-500 mb-1">Махлах боломжтой (350кг+):</label>
+            {% render_field filter.form.can_slaughter class="w-full p-1.5 rounded-lg border border-gray-300 text-sm" %}
+        </div>
+        <div>
+            <label class="block text-xs text-gray-500 mb-1">Сувай үнээ:</label>
+            {% render_field filter.form.barren_cows class="w-full p-1.5 rounded-lg border border-gray-300 text-sm" %}
+        </div>
+        <div class="relative">
+            <label class="block text-xs text-gray-500 mb-1">Бирк / Чипээр хайх:</label>
+            <input type="text" id="quickSearch"
+                class="w-full p-1.5 text-sm border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                placeholder="Шууд хайх...">
+        </div>
+        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-1.5 rounded-lg">
+            Хайх
+        </button>
+        <div class="flex items-end">
+            <a href="?all=true" class="text-xs text-blue-500 hover:underline">🔄 Шүүлтүүр цэвэрлэх</a>
+        </div>
+    </form>
+</div>
+
+{% if messages %}
+<div class="max-w-6xl mx-auto mb-3 space-y-2">
+    {% for msg in messages %}
+    <div class="px-4 py-2 rounded-lg text-sm font-semibold {% if msg.tags == 'success' %}bg-green-100 text-green-700{% else %}bg-red-100 text-red-700{% endif %}">
+        {{ msg }}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="max-w-6xl mx-auto flex flex-col lg:flex-row gap-5">
+
+    <!-- Cow table -->
+    <div class="lg:w-3/4">
+        <form method="post" action="?{{ request.GET.urlencode }}" id="plan-form">
+            {% csrf_token %}
+            <div class="mb-2 flex items-center gap-3">
+                <label class="text-sm text-blue-700 font-semibold">Шүүлтүүрт олдсон: {{ total_count }} толгой мал</label>
+                <a href="{% url 'slaughter_history' %}" class="ml-auto text-sm text-purple-600 font-semibold hover:underline">📋 Товлолтын түүх харах →</a>
+            </div>
+            <div class="bg-white rounded-xl shadow overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+                        <tr>
+                            <th class="px-3 py-2 text-left">
+                                <input type="checkbox" id="check_all" class="h-4 w-4 rounded border-gray-300 cursor-pointer">
+                            </th>
+                            <th class="px-3 py-2 text-left">Чип</th>
+                            <th class="px-3 py-2 text-left">Бирк</th>
+                            <th class="px-3 py-2 text-left">Суурь</th>
+                            <th class="px-3 py-2 text-left">Хүйс</th>
+                            <th class="px-3 py-2 text-left">Нас (сар)</th>
+                            <th class="px-3 py-2 text-left">Сүүлийн жин</th>
+                            <th class="px-3 py-2 text-left">Товлолт</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for cow in cows %}
+                        <tr class="cow-row hover:bg-gray-50">
+                            <td class="px-3 py-2">
+                                <input type="checkbox" name="selected" value="{{ cow.pk }}" class="cow-checkbox h-4 w-4 rounded border-gray-300 cursor-pointer"
+                                    data-birk="{{ cow.birk|lower }}" data-chip="{{ cow.chip|lower }}">
+                            </td>
+                            <td class="px-3 py-2 font-mono text-gray-700">{{ cow.chip|default:"—" }}</td>
+                            <td class="px-3 py-2 font-mono text-gray-600">{{ cow.birk|default:"—" }}</td>
+                            <td class="px-3 py-2 text-gray-600">{{ cow.herd }}</td>
+                            <td class="px-3 py-2 text-gray-600">{{ cow.gender }}</td>
+                            <td class="px-3 py-2 text-gray-600">{{ cow.age_in_months }}</td>
+                            <td class="px-3 py-2 text-gray-600">{{ cow.latest_weight }}</td>
+                            <td class="px-3 py-2">
+                                {% with last_plan=cow.slaughter_plans.first %}
+                                {% if last_plan and last_plan.status == 'planned' %}
+                                <span class="text-xs bg-yellow-100 text-yellow-700 font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
+                                    {{ last_plan.get_action_type_display }} {{ last_plan.scheduled_date }}
+                                </span>
+                                {% endif %}
+                                {% endwith %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="px-4 py-10 text-center text-gray-400">Тухайн шүүлтийн дагуу мал олдсонгүй.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </form>
+    </div>
+
+    <!-- Sticky scheduling panel -->
+    <div class="lg:w-1/4">
+        <div class="sticky top-6 bg-white rounded-xl shadow-md border border-gray-200 p-5">
+            <h3 class="text-sm font-bold text-gray-700 mb-4">📅 Товлох</h3>
+
+            <div class="mb-3">
+                <label class="block text-xs font-medium text-gray-600 mb-1">Үйлдлийн төрөл:</label>
+                <select id="action_type" name="action_type" form="plan-form"
+                    class="w-full p-2 text-sm border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                    <option value="SLAUGHTER">🔪 Төхөөрөх</option>
+                    <option value="LIVE_SALE">💰 Амьдаар борлуулах</option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="block text-xs font-medium text-gray-600 mb-1">Товлосон огноо:</label>
+                <input type="date" id="scheduled_date" name="scheduled_date" form="plan-form"
+                    class="w-full p-2 text-sm border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+            </div>
+
+            <div class="mb-3">
+                <label class="block text-xs font-medium text-gray-600 mb-1">Үнэ (₮) — заавал биш:</label>
+                <input type="number" id="price" name="price" form="plan-form" min="0" step="1000"
+                    class="w-full p-2 text-sm border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="0">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-xs font-medium text-gray-600 mb-1">Тэмдэглэл:</label>
+                <textarea id="notes" name="notes" form="plan-form" rows="3"
+                    class="w-full p-2 text-sm border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="Нэмэлт мэдээлэл..."></textarea>
+            </div>
+
+            <div id="selected-count" class="text-xs text-gray-500 mb-3">Сонгогдсон мал: <span id="cnt">0</span></div>
+
+            <button type="submit" form="plan-form" onclick="return confirmPlan(event)"
+                class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-lg text-sm transition-colors">
+                Товлох
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('check_all').addEventListener('change', function () {
+    document.querySelectorAll('.cow-checkbox').forEach(cb => cb.checked = this.checked);
+    updateCount();
+});
+document.addEventListener('change', function (e) {
+    if (e.target.classList.contains('cow-checkbox')) updateCount();
+});
+function updateCount() {
+    document.getElementById('cnt').textContent = document.querySelectorAll('.cow-checkbox:checked').length;
+}
+
+document.getElementById('quickSearch').addEventListener('input', function () {
+    const q = this.value.toLowerCase();
+    document.querySelectorAll('.cow-row').forEach(row => {
+        const birk = row.querySelector('.cow-checkbox').dataset.birk || '';
+        const chip = row.querySelector('.cow-checkbox').dataset.chip || '';
+        row.style.display = (birk.includes(q) || chip.includes(q)) ? '' : 'none';
+    });
+});
+
+function confirmPlan(e) {
+    const cnt = document.querySelectorAll('.cow-checkbox:checked').length;
+    if (cnt === 0) { alert('Мал сонгоогүй байна.'); return false; }
+    const date = document.getElementById('scheduled_date').value;
+    if (!date) { alert('Товлосон огноо оруулна уу.'); return false; }
+    const type = document.getElementById('action_type').options[document.getElementById('action_type').selectedIndex].text;
+    return confirm(`${cnt} малыг ${type} — ${date} өдөр товлох уу?`);
+}
+</script>
+{% endblock %}

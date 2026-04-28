@@ -234,8 +234,34 @@ class WeightRecordAdmin(admin.ModelAdmin):
         return obj.cattle.get_analysis()
     get_growth_analysis.short_description = 'Шинжилгээ'
 
-# Бусад энгийн моделуудыг бүртгэх
-admin.site.register(Herd)
+@admin.register(Herd)
+class HerdAdmin(admin.ModelAdmin):
+    list_display = ('name', 'location', 'active_cattle_count')
+    search_fields = ('name',)
+
+    _ACTIVE = ['хэвийн', 'хэвийн биш']
+
+    def active_cattle_count(self, obj):
+        return obj.cattle.filter(state__in=self._ACTIVE).count()
+    active_cattle_count.short_description = 'Идэвхтэй мал'
+
+    def _safe_delete(self, request, obj):
+        from django.contrib import messages as m
+        active = obj.cattle.filter(state__in=self._ACTIVE).count()
+        if active > 0:
+            self.message_user(request, f'"{obj.name}" суурьт {active} идэвхтэй мал байна — алгасав.', level=m.WARNING)
+        else:
+            obj.cattle.all().update(herd=None)
+            obj.delete()
+
+    def delete_model(self, request, obj):
+        self._safe_delete(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        for obj in queryset:
+            self._safe_delete(request, obj)
+
+
 admin.site.register(SireGroup)
 admin.site.register(Breed)
 admin.site.register(Color)

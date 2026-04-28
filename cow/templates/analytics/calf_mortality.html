@@ -1,20 +1,347 @@
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-{% extends 'base.html' %}{% load widget_tweaks %}
+{% extends 'base.html' %}
 {% block breadcrumb %}
 <li aria-current="page">
-        <div class="flex items-center">
-            <svg class="w-4 h-4 text-gray-400 block" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
-            </svg>
-            <span class="ml-1 text-sm font-bold text-gray-500 md:ml-2">График мэдээллүүд</span>
-        </div>
-    </li>
+    <div class="flex items-center">
+        <svg class="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
+        </svg>
+        <span class="ml-1 text-sm font-bold text-gray-500 md:ml-2">График мэдээллүүд</span>
+    </div>
+</li>
 {% endblock %}
-{% block content %}
-<div class="p-6 bg-gray-50 min-h-screen">
-    <h2 class="text-2xl font-bold mb-6 text-slate-800">Тугалын хорогдлын шинжилгээ</h2>
 
-    <form class="flex gap-4 items-end bg-white p-4 rounded-lg shadow-sm mb-8 border border-slate-200">
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<div class="p-4 bg-gray-50 min-h-screen">
+    <h2 class="text-2xl font-bold mb-6 text-slate-800">📊 Тайлан — График мэдээллүүд</h2>
+
+    <!-- ══ 1. СҮРГИЙН БҮТЦИЙН ШИНЖИЛГЭЭ ══════════════════════════ -->
+    <h3 class="text-sm font-bold text-slate-500 mb-3 uppercase tracking-wide">🐄 Сүргийн бүтцийн шинжилгээ</h3>
+
+    <!-- KPI картууд -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Нийт идэвхтэй мал</p>
+            <p class="text-3xl font-extrabold text-slate-800">{{ total_active }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Нийт суурь</p>
+            <p class="text-3xl font-extrabold text-indigo-600" id="kpi-herds">—</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Нийт үүлдэр</p>
+            <p class="text-3xl font-extrabold text-purple-600">{{ breed_dist_labels|length }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Махны үйлдвэрт бэлэн</p>
+            <p class="text-3xl font-extrabold text-red-500">{{ slaughter_total }}</p>
+        </div>
+    </div>
+
+    <!-- Бүтцийн гурван график -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">Насны бүтэц сүргээр</h4>
+            <canvas id="ageStructChart"></canvas>
+        </div>
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">Хүйсийн харьцаа сүргээр</h4>
+            <canvas id="genderChart"></canvas>
+        </div>
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">Үүлдрийн хувь</h4>
+            <canvas id="breedDistChart"></canvas>
+        </div>
+    </div>
+
+    <hr class="border-slate-200 mb-8">
+
+    <!-- ══ 2. ҮРЖЛИЙН ҮЗҮҮЛЭЛТ ════════════════════════════════════ -->
+    <h3 class="text-sm font-bold text-slate-500 mb-3 uppercase tracking-wide">🐂 Үржлийн үзүүлэлт</h3>
+
+    <!-- KPI картууд -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Нийт хээлтүүлэг</p>
+            <p class="text-3xl font-extrabold text-slate-800">{{ insem_total }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Эерэг хээлтүүлэг</p>
+            <p class="text-3xl font-extrabold text-green-600">{{ insem_positive }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Нийт тугалласан</p>
+            <p class="text-3xl font-extrabold text-blue-600">{{ total_calvings }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Тугалах хувь</p>
+            <p class="text-3xl font-extrabold text-indigo-600">{{ calving_rate }}%</p>
+            <p class="text-xs text-slate-400 mt-0.5">эерэг хээлтүүлгээс</p>
+        </div>
+    </div>
+
+    <!-- 2 график -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+
+        <!-- Хээлтүүлгийн амжилтын хувь — doughnut -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">Хээлтүүлгийн амжилтын хувь</h4>
+            {% if insem_total == 0 %}
+            <p class="text-center text-sm text-slate-400 py-10">Хээлтүүлгийн бүртгэл байхгүй байна.</p>
+            {% else %}
+            <div class="flex items-center gap-6">
+                <div class="w-48 shrink-0 mx-auto">
+                    <canvas id="insemDoughnut"></canvas>
+                </div>
+                <div class="flex flex-col gap-3 text-sm">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-green-500 shrink-0"></span>
+                        <span class="text-slate-600">Эерэг — <strong>{{ insem_positive }}</strong></span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-red-400 shrink-0"></span>
+                        <span class="text-slate-600">Сөрөг — <strong>{{ insem_negative }}</strong></span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-yellow-400 shrink-0"></span>
+                        <span class="text-slate-600">Хүлээгдэж буй — <strong>{{ insem_pending }}</strong></span>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Тугалын тоо сараар — line chart -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">Тугалын тоо сараар (сүүлийн 12 сар)</h4>
+            <canvas id="calvingLineChart"></canvas>
+        </div>
+    </div>
+
+    <hr class="border-slate-200 mb-8">
+
+    <!-- ══ 3. ЭРҮҮЛ МЭНДИЙН ҮЗҮҮЛЭЛТ ════════════════════════════ -->
+    <h3 class="text-sm font-bold text-slate-500 mb-3 uppercase tracking-wide">🏥 Эрүүл мэндийн үзүүлэлт</h3>
+
+    <!-- KPI -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Өвчлөлийн хувь</p>
+            <p class="text-3xl font-extrabold {% if illness_rate > 10 %}text-red-600{% elif illness_rate > 5 %}text-orange-500{% else %}text-green-600{% endif %}">{{ illness_rate }}%</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Одоо өвчтэй мал</p>
+            <p class="text-3xl font-extrabold text-red-500">{{ sick_active }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Эрүүл мал</p>
+            <p class="text-3xl font-extrabold text-green-600">{{ healthy_active }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Бүртгэгдсэн вакцин</p>
+            <p class="text-3xl font-extrabold text-blue-600">{{ vacc_names|length }}</p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+        <!-- Өвчлөлийн хувь — doughnut -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-col items-center justify-center">
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">Өвчтэй / Эрүүл харьцаа</h4>
+            {% if total_active == 0 %}
+            <p class="text-sm text-slate-400">Мэдээлэл байхгүй.</p>
+            {% else %}
+            <div class="w-44">
+                <canvas id="illnessDoughnut"></canvas>
+            </div>
+            <p class="text-xs text-slate-400 mt-3">{{ sick_active }} өвчтэй / {{ total_active }} нийт</p>
+            {% endif %}
+        </div>
+
+        <!-- Өвчлөлийн онош — horizontal bar -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">Өвчлөлийн онош (top-10)</h4>
+            {% if diag_labels %}
+            <canvas id="diagChart" style="max-height:280px"></canvas>
+            {% else %}
+            <p class="text-center text-sm text-slate-400 py-10">Оношийн бүртгэл байхгүй.</p>
+            {% endif %}
+        </div>
+
+        <!-- Вакцинжуулалт — horizontal bar -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">Вакцинжуулалтын хамрах хувь</h4>
+            {% if vacc_names %}
+            <canvas id="vaccChart" style="max-height:280px"></canvas>
+            {% else %}
+            <p class="text-center text-sm text-slate-400 py-10">Вакцины бүртгэл байхгүй.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <hr class="border-slate-200 mb-8">
+
+    <!-- ══ 4. ЖИН БА ӨСӨЛТ ══════════════════════════════════════ -->
+    <h3 class="text-sm font-bold text-slate-500 mb-3 uppercase tracking-wide">⚖️ Жин ба өсөлт</h3>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+        <!-- Дундаж жин сүргээр -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">Дундаж жин сүргээр (кг)</h4>
+            {% if avg_herd_labels %}
+            <canvas id="avgWeightChart" style="max-height:280px"></canvas>
+            {% else %}
+            <p class="text-center text-sm text-slate-400 py-10">Жингийн бүртгэл байхгүй.</p>
+            {% endif %}
+        </div>
+
+        <!-- Жингийн чиг хандлага -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">Жингийн дундаж сараар (кг)</h4>
+            <canvas id="weightTrendChart"></canvas>
+        </div>
+
+        <!-- 350кг+ малын хувь сүргээр -->
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">350кг+ малын хувь сүргээр (%)</h4>
+            {% if ready_pct_labels %}
+            <canvas id="readyPctChart" style="max-height:280px"></canvas>
+            {% else %}
+            <p class="text-center text-sm text-slate-400 py-10">Жингийн бүртгэл байхгүй.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <hr class="border-slate-200 mb-8">
+
+    <!-- ══ 5. МАЛЫН ХЭРЭГЛЭГДЭХ БАЙДАЛ (Нядалгаа / Сувай) ════════ -->
+    <h3 class="text-sm font-bold text-slate-500 mb-3 uppercase tracking-wide">📈 Малын хэрэглэгдэх байдал</h3>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-4">
+                <h4 class="text-xs font-bold text-slate-500 uppercase">🔪 Махны үйлдвэрт бэлэн (350кг+)</h4>
+                <span class="text-3xl font-extrabold text-red-600">{{ slaughter_total }}</span>
+            </div>
+            {% if slaughter_total == 0 %}
+            <p class="text-center text-sm text-slate-400 py-8">Бэлэн мал байхгүй байна.</p>
+            {% else %}
+            <canvas id="slaughterChart" style="max-height:260px"></canvas>
+            {% endif %}
+        </div>
+
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-4">
+                <h4 class="text-xs font-bold text-slate-500 uppercase">🐄 Сувай малын эзлэх хувь</h4>
+                <div class="text-right">
+                    <span class="text-3xl font-extrabold text-orange-500">{{ barren_pct }}%</span>
+                    <p class="text-xs text-slate-400">{{ barren_count }} / {{ total_adult_female }} толгой</p>
+                </div>
+            </div>
+            {% if total_adult_female == 0 %}
+            <p class="text-center text-sm text-slate-400 py-8">Мэдээлэл байхгүй байна.</p>
+            {% else %}
+            <div class="flex gap-4 items-start">
+                <div class="w-40 shrink-0">
+                    <canvas id="barrenDoughnut"></canvas>
+                </div>
+                <div class="flex-1">
+                    <canvas id="barrenHerdChart" style="max-height:220px"></canvas>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <hr class="border-slate-200 mb-8">
+
+    <!-- ══ 5. ХОРОГДЛЫН ЧИГ ХАНДЛАГА ════════════════════════════ -->
+    <h3 class="text-sm font-bold text-slate-500 mb-3 uppercase tracking-wide">📉 Хорогдлын чиг хандлага</h3>
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Нийт хорогдол (12 сар)</p>
+            <p class="text-3xl font-extrabold text-red-600">{{ exit_type_totals.DEATH|add:exit_type_totals.SLAUGHTER|add:exit_type_totals.SALE|add:exit_type_totals.LOST }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Үхэл</p>
+            <p class="text-3xl font-extrabold text-red-400">{{ exit_type_totals.DEATH }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Нядалгаа</p>
+            <p class="text-3xl font-extrabold text-orange-400">{{ exit_type_totals.SLAUGHTER }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Борлуулалт + Гээдэс</p>
+            <p class="text-3xl font-extrabold text-slate-500">{{ exit_type_totals.SALE|add:exit_type_totals.LOST }}</p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">Сарын хорогдол (12 сар)</h4>
+            <canvas id="mortMonthlyChart"></canvas>
+        </div>
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">Хорогдлын төрлөөр (12 сар)</h4>
+            <canvas id="exitStackedChart"></canvas>
+        </div>
+    </div>
+
+    <hr class="border-slate-200 mb-8">
+
+    <!-- ══ 6. НЯДАЛГАА / БОРЛУУЛАЛТ ══════════════════════════════ -->
+    <h3 class="text-sm font-bold text-slate-500 mb-3 uppercase tracking-wide">💰 Нядалгаа / Борлуулалт</h3>
+
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Товлосон</p>
+            <p class="text-3xl font-extrabold text-yellow-500">{{ plan_planned }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Хийгдсэн</p>
+            <p class="text-3xl font-extrabold text-green-600">{{ plan_done }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Цуцалсан</p>
+            <p class="text-3xl font-extrabold text-slate-400">{{ plan_cancelled }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Төхөөрсөн</p>
+            <p class="text-3xl font-extrabold text-red-500">{{ done_slaughter }}</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-center">
+            <p class="text-xs font-bold text-slate-500 uppercase mb-1">Амьдаар зарсан</p>
+            <p class="text-3xl font-extrabold text-blue-500">{{ done_live_sale }}</p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex flex-col items-center justify-center">
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">Товлосон vs Хийгдсэн</h4>
+            {% if plan_planned or plan_done or plan_cancelled %}
+            <div class="w-48">
+                <canvas id="planStatusDoughnut"></canvas>
+            </div>
+            <p class="text-xs text-slate-400 mt-3">Нийт: {{ plan_planned|add:plan_done|add:plan_cancelled }} товлолт</p>
+            {% else %}
+            <p class="text-sm text-slate-400 py-10">Товлолтын бүртгэл байхгүй.</p>
+            {% endif %}
+        </div>
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-4">
+                <h4 class="text-xs font-bold text-slate-500 uppercase">Сарын борлуулалтын орлого (₮)</h4>
+                <span class="text-sm font-bold text-green-600">Нийт: {{ total_revenue|floatformat:0 }}₮</span>
+            </div>
+            <canvas id="revenueLineChart"></canvas>
+        </div>
+    </div>
+
+    <hr class="border-slate-200 mb-8">
+
+    <!-- ══ 7. ТУГАЛЫН ХОРОГДЛЫН ШИНЖИЛГЭЭ ════════════════════════ -->
+    <h3 class="text-sm font-bold text-slate-500 mb-3 uppercase tracking-wide">💀 Тугалын хорогдлын шинжилгээ</h3>
+
+    <form class="flex gap-4 items-end bg-white p-4 rounded-lg shadow-sm mb-6 border border-slate-200">
         <div class="flex-1">
             <label class="block text-xs font-bold text-slate-500 mb-1">Эхлэх:</label>
             <input type="date" name="start_date" class="w-full bg-slate-50 p-2 rounded border border-slate-300 text-sm">
@@ -28,71 +355,429 @@
         </button>
     </form>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
         <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-            <h3 class="text-sm font-bold text-slate-600 mb-4 text-center uppercase">Хорогдлын шалтгаан</h3>
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">Хорогдлын шалтгаан</h4>
             <canvas id="reasonChart"></canvas>
         </div>
-
         <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-            <h3 class="text-sm font-bold text-slate-600 mb-4 text-center uppercase">Малчны сүргээр</h3>
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">Малчны сүргээр</h4>
             <canvas id="herdChart"></canvas>
         </div>
-
         <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-            <h3 class="text-sm font-bold text-slate-600 mb-4 text-center uppercase">Үүлдэрээр</h3>
+            <h4 class="text-xs font-bold text-slate-500 mb-4 text-center uppercase">Үүлдэрээр</h4>
             <canvas id="breedChart"></canvas>
         </div>
     </div>
 </div>
-{% endblock %}
+
+<!-- JSON дата — block content доторх тул render хийгдэнэ -->
 {{ reason_labels|json_script:"reason-labels" }}
 {{ reason_data|json_script:"reason-data" }}
 {{ herd_labels|json_script:"herd-labels" }}
 {{ herd_data|json_script:"herd-data" }}
 {{ breed_labels|json_script:"breed-labels" }}
 {{ breed_data|json_script:"breed-data" }}
+{{ slaughter_herd_labels|json_script:"slaughter-herd-labels" }}
+{{ slaughter_herd_data|json_script:"slaughter-herd-data" }}
+{{ barren_count|json_script:"barren-count" }}
+{{ healthy_count|json_script:"healthy-count" }}
+{{ barren_herd_labels|json_script:"barren-herd-labels" }}
+{{ barren_herd_data|json_script:"barren-herd-data" }}
+{{ breed_dist_labels|json_script:"breed-dist-labels" }}
+{{ breed_dist_data|json_script:"breed-dist-data" }}
+<script id="struct-herds-json" type="application/json">{{ struct_herds_json|safe }}</script>
+<script id="age-datasets-json" type="application/json">{{ age_datasets_json|safe }}</script>
+<script id="gender-datasets-json" type="application/json">{{ gender_datasets_json|safe }}</script>
+{{ insem_positive|json_script:"insem-positive" }}
+{{ insem_negative|json_script:"insem-negative" }}
+{{ insem_pending|json_script:"insem-pending" }}
+{{ monthly_labels|json_script:"monthly-labels" }}
+{{ monthly_data|json_script:"monthly-data" }}
+{{ sick_active|json_script:"sick-active" }}
+{{ healthy_active|json_script:"healthy-active" }}
+{{ diag_labels|json_script:"diag-labels" }}
+{{ diag_data|json_script:"diag-data" }}
+{{ vacc_names|json_script:"vacc-names" }}
+{{ vacc_counts|json_script:"vacc-counts" }}
+{{ avg_herd_labels|json_script:"avg-herd-labels" }}
+{{ avg_herd_data|json_script:"avg-herd-data" }}
+{{ wt_labels|json_script:"wt-labels" }}
+{{ wt_data|json_script:"wt-data" }}
+{{ ready_pct_labels|json_script:"ready-pct-labels" }}
+{{ ready_pct_data|json_script:"ready-pct-data" }}
+{{ month_labels|json_script:"month-labels" }}
+{{ mort_monthly_data|json_script:"mort-monthly-data" }}
+<script id="exit-stacked-json" type="application/json">{{ exit_stacked_json|safe }}</script>
+{{ plan_planned|json_script:"plan-planned" }}
+{{ plan_done|json_script:"plan-done" }}
+{{ plan_cancelled|json_script:"plan-cancelled" }}
+{{ revenue_data|json_script:"revenue-data" }}
 
 <script>
-    // Датаг уншиж авах функц
-    const getData = (id) => JSON.parse(document.getElementById(id).textContent);
+const getData = (id) => JSON.parse(document.getElementById(id).textContent);
 
-    // 1. Шалтгааны график
-    new Chart(document.getElementById('reasonChart'), {
+// ── Сүргийн бүтэц ───────────────────────────────────────────────
+const structHerds    = JSON.parse(document.getElementById('struct-herds-json').textContent);
+const ageDatasets    = JSON.parse(document.getElementById('age-datasets-json').textContent);
+const genderDatasets = JSON.parse(document.getElementById('gender-datasets-json').textContent);
+
+document.getElementById('kpi-herds').textContent = structHerds.length;
+
+const isHoriz = (arr) => arr.length > 5;
+
+// A. Насны бүтэц — stacked bar
+new Chart(document.getElementById('ageStructChart'), {
+    type: 'bar',
+    data: { labels: structHerds, datasets: ageDatasets },
+    options: {
+        indexAxis: isHoriz(structHerds) ? 'y' : 'x',
+        plugins: { legend: { position: 'bottom', labels: { font: { size: 10 } } } },
+        responsive: true,
+        scales: {
+            x: { stacked: true, beginAtZero: true },
+            y: { stacked: true, beginAtZero: true }
+        }
+    }
+});
+
+// B. Хүйсийн харьцаа — grouped bar
+new Chart(document.getElementById('genderChart'), {
+    type: 'bar',
+    data: { labels: structHerds, datasets: genderDatasets },
+    options: {
+        indexAxis: isHoriz(structHerds) ? 'y' : 'x',
+        plugins: { legend: { position: 'bottom', labels: { font: { size: 10 } } } },
+        responsive: true,
+        scales: { x: { beginAtZero: true }, y: { beginAtZero: true } }
+    }
+});
+
+// C. Үүлдрийн хувь — doughnut
+const breedDistLabels = getData('breed-dist-labels');
+const breedDistData   = getData('breed-dist-data');
+const palette = ['#6366f1','#ec4899','#f59e0b','#10b981','#3b82f6','#f87171','#8b5cf6','#06b6d4','#a3e635','#fb923c'];
+if (breedDistLabels.length > 0) {
+    new Chart(document.getElementById('breedDistChart'), {
         type: 'doughnut',
         data: {
-            labels: getData('reason-labels'),
+            labels: breedDistLabels,
+            datasets: [{ data: breedDistData, backgroundColor: palette.slice(0, breedDistLabels.length), borderWidth: 2 }]
+        },
+        options: { plugins: { legend: { position: 'bottom', labels: { font: { size: 10 } } } }, cutout: '55%' }
+    });
+}
+
+// ── Үржлийн үзүүлэлт ────────────────────────────────────────────
+const insemPos     = getData('insem-positive');
+const insemNeg     = getData('insem-negative');
+const insemPending = getData('insem-pending');
+
+if (insemPos + insemNeg + insemPending > 0) {
+    new Chart(document.getElementById('insemDoughnut'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Эерэг', 'Сөрөг', 'Хүлээгдэж буй'],
             datasets: [{
-                data: getData('reason-data'),
-                backgroundColor: ['#ef4444', '#f59e0b', '#3b82f6', '#10b981', '#6366f1']
+                data: [insemPos, insemNeg, insemPending],
+                backgroundColor: ['#22c55e', '#f87171', '#facc15'],
+                borderWidth: 2,
             }]
         },
-        options: { plugins: { legend: { position: 'bottom' } } }
-    });
-
-    // 2. Малчны график
-    new Chart(document.getElementById('herdChart'), {
-        type: 'bar',
-        data: {
-            labels: getData('herd-labels'),
-            datasets: [{
-                label: 'Хорогдол (толгой)',
-                data: getData('herd-data'),
-                backgroundColor: '#6366f1'
-            }]
+        options: {
+            cutout: '60%',
+            plugins: { legend: { display: false } }
         }
     });
+}
 
-    // 3. Үүлдрийн график
-    new Chart(document.getElementById('breedChart'), {
-        type: 'pie',
+new Chart(document.getElementById('calvingLineChart'), {
+    type: 'line',
+    data: {
+        labels: getData('monthly-labels'),
+        datasets: [{
+            label: 'Тугалын тоо',
+            data: getData('monthly-data'),
+            borderColor: '#6366f1',
+            backgroundColor: 'rgba(99,102,241,0.1)',
+            borderWidth: 2,
+            pointRadius: 4,
+            pointBackgroundColor: '#6366f1',
+            fill: true,
+            tension: 0.3,
+        }]
+    },
+    options: {
+        plugins: { legend: { display: false } },
+        scales: {
+            y: { beginAtZero: true, ticks: { stepSize: 1 } }
+        }
+    }
+});
+
+// ── Малын хэрэглэгдэх байдал ─────────────────────────────────────
+const slHerdLabels = getData('slaughter-herd-labels');
+if (slHerdLabels.length > 0) {
+    new Chart(document.getElementById('slaughterChart'), {
+        type: 'bar',
         data: {
-            labels: getData('breed-labels'),
+            labels: slHerdLabels,
+            datasets: [{ label: 'Бэлэн мал (толгой)', data: getData('slaughter-herd-data'), backgroundColor: '#ef4444', borderRadius: 6 }]
+        },
+        options: {
+            indexAxis: isHoriz(slHerdLabels) ? 'y' : 'x',
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true }, y: { beginAtZero: true } }
+        }
+    });
+}
+
+const barrenCnt  = getData('barren-count');
+const healthyCnt = getData('healthy-count');
+if (barrenCnt + healthyCnt > 0) {
+    new Chart(document.getElementById('barrenDoughnut'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Сувай', 'Хэвийн'],
+            datasets: [{ data: [barrenCnt, healthyCnt], backgroundColor: ['#f97316', '#10b981'], borderWidth: 2 }]
+        },
+        options: { plugins: { legend: { position: 'bottom', labels: { font: { size: 10 } } } }, cutout: '60%' }
+    });
+
+    const barrenHerdLabels = getData('barren-herd-labels');
+    if (barrenHerdLabels.length > 0) {
+        new Chart(document.getElementById('barrenHerdChart'), {
+            type: 'bar',
+            data: {
+                labels: barrenHerdLabels,
+                datasets: [{ label: 'Сувай (толгой)', data: getData('barren-herd-data'), backgroundColor: '#f97316', borderRadius: 6 }]
+            },
+            options: {
+                indexAxis: isHoriz(barrenHerdLabels) ? 'y' : 'x',
+                plugins: { legend: { display: false } },
+                scales: { x: { beginAtZero: true }, y: { beginAtZero: true } }
+            }
+        });
+    }
+}
+
+// ── Эрүүл мэндийн үзүүлэлт ──────────────────────────────────────
+const sickCnt    = getData('sick-active');
+const healthyCnt2= getData('healthy-active');
+if (sickCnt + healthyCnt2 > 0) {
+    new Chart(document.getElementById('illnessDoughnut'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Өвчтэй', 'Эрүүл'],
+            datasets: [{ data: [sickCnt, healthyCnt2], backgroundColor: ['#f87171','#4ade80'], borderWidth: 2 }]
+        },
+        options: { cutout: '65%', plugins: { legend: { position: 'bottom', labels: { font: { size: 10 } } } } }
+    });
+}
+
+const diagLabels = getData('diag-labels');
+if (diagLabels.length > 0) {
+    new Chart(document.getElementById('diagChart'), {
+        type: 'bar',
+        data: {
+            labels: diagLabels,
+            datasets: [{ label: 'Тоо', data: getData('diag-data'), backgroundColor: '#fb923c', borderRadius: 4 }]
+        },
+        options: {
+            indexAxis: 'y',
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+    });
+}
+
+const vaccNames = getData('vacc-names');
+if (vaccNames.length > 0) {
+    new Chart(document.getElementById('vaccChart'), {
+        type: 'bar',
+        data: {
+            labels: vaccNames,
+            datasets: [{ label: 'Хамрагдсан мал', data: getData('vacc-counts'), backgroundColor: '#38bdf8', borderRadius: 4 }]
+        },
+        options: {
+            indexAxis: 'y',
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+    });
+}
+
+// ── Жин ба өсөлт ─────────────────────────────────────────────────
+const avgHerdLabels = getData('avg-herd-labels');
+if (avgHerdLabels.length > 0) {
+    new Chart(document.getElementById('avgWeightChart'), {
+        type: 'bar',
+        data: {
+            labels: avgHerdLabels,
             datasets: [{
-                data: getData('breed-data'),
-                backgroundColor: ['#ec4899', '#8b5cf6', '#06b6d4', '#f97316']
+                label: 'Дундаж жин (кг)',
+                data: getData('avg-herd-data'),
+                backgroundColor: '#a78bfa',
+                borderRadius: 5,
             }]
         },
-        options: { plugins: { legend: { position: 'bottom' } } }
+        options: {
+            indexAxis: isHoriz(avgHerdLabels) ? 'y' : 'x',
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: false }, y: { beginAtZero: false } }
+        }
     });
+}
+
+new Chart(document.getElementById('weightTrendChart'), {
+    type: 'line',
+    data: {
+        labels: getData('wt-labels'),
+        datasets: [{
+            label: 'Дундаж жин (кг)',
+            data: getData('wt-data'),
+            borderColor: '#8b5cf6',
+            backgroundColor: 'rgba(139,92,246,0.1)',
+            borderWidth: 2,
+            pointRadius: 4,
+            pointBackgroundColor: '#8b5cf6',
+            fill: true,
+            tension: 0.3,
+            spanGaps: false,
+        }]
+    },
+    options: {
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: false } }
+    }
+});
+
+const readyPctLabels = getData('ready-pct-labels');
+if (readyPctLabels.length > 0) {
+    new Chart(document.getElementById('readyPctChart'), {
+        type: 'bar',
+        data: {
+            labels: readyPctLabels,
+            datasets: [{
+                label: '350кг+ хувь (%)',
+                data: getData('ready-pct-data'),
+                backgroundColor: '#ef4444',
+                borderRadius: 5,
+            }]
+        },
+        options: {
+            indexAxis: isHoriz(readyPctLabels) ? 'y' : 'x',
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { beginAtZero: true, max: 100 },
+                y: { beginAtZero: true, max: 100 }
+            }
+        }
+    });
+}
+
+// ── Хорогдлын чиг хандлага ───────────────────────────────────────
+const monthLabels    = getData('month-labels');
+const mortMonthlyData= getData('mort-monthly-data');
+
+new Chart(document.getElementById('mortMonthlyChart'), {
+    type: 'bar',
+    data: {
+        labels: monthLabels,
+        datasets: [{
+            label: 'Хорогдол (толгой)',
+            data: mortMonthlyData,
+            backgroundColor: '#f87171',
+            borderRadius: 4,
+        }]
+    },
+    options: {
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+    }
+});
+
+const exitStackedDatasets = JSON.parse(document.getElementById('exit-stacked-json').textContent);
+new Chart(document.getElementById('exitStackedChart'), {
+    type: 'bar',
+    data: { labels: monthLabels, datasets: exitStackedDatasets },
+    options: {
+        plugins: { legend: { position: 'bottom', labels: { font: { size: 10 } } } },
+        scales: {
+            x: { stacked: true },
+            y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 } }
+        }
+    }
+});
+
+// ── Нядалгаа / Борлуулалт ────────────────────────────────────────
+const pPlanned   = getData('plan-planned');
+const pDone      = getData('plan-done');
+const pCancelled = getData('plan-cancelled');
+
+if (pPlanned + pDone + pCancelled > 0) {
+    new Chart(document.getElementById('planStatusDoughnut'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Товлосон', 'Хийгдсэн', 'Цуцалсан'],
+            datasets: [{
+                data: [pPlanned, pDone, pCancelled],
+                backgroundColor: ['#facc15', '#4ade80', '#94a3b8'],
+                borderWidth: 2,
+            }]
+        },
+        options: { cutout: '60%', plugins: { legend: { position: 'bottom', labels: { font: { size: 10 } } } } }
+    });
+}
+
+new Chart(document.getElementById('revenueLineChart'), {
+    type: 'line',
+    data: {
+        labels: monthLabels,
+        datasets: [{
+            label: 'Орлого (₮)',
+            data: getData('revenue-data'),
+            borderColor: '#22c55e',
+            backgroundColor: 'rgba(34,197,94,0.1)',
+            borderWidth: 2,
+            pointRadius: 4,
+            pointBackgroundColor: '#22c55e',
+            fill: true,
+            tension: 0.3,
+        }]
+    },
+    options: {
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
+    }
+});
+
+// ── Тугалын хорогдол ─────────────────────────────────────────────
+new Chart(document.getElementById('reasonChart'), {
+    type: 'doughnut',
+    data: {
+        labels: getData('reason-labels'),
+        datasets: [{ data: getData('reason-data'), backgroundColor: ['#ef4444','#f59e0b','#3b82f6','#10b981','#6366f1'] }]
+    },
+    options: { plugins: { legend: { position: 'bottom', labels: { font: { size: 10 } } } } }
+});
+
+new Chart(document.getElementById('herdChart'), {
+    type: 'bar',
+    data: {
+        labels: getData('herd-labels'),
+        datasets: [{ label: 'Хорогдол (толгой)', data: getData('herd-data'), backgroundColor: '#6366f1', borderRadius: 4 }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+});
+
+new Chart(document.getElementById('breedChart'), {
+    type: 'pie',
+    data: {
+        labels: getData('breed-labels'),
+        datasets: [{ data: getData('breed-data'), backgroundColor: ['#ec4899','#8b5cf6','#06b6d4','#f97316'] }]
+    },
+    options: { plugins: { legend: { position: 'bottom', labels: { font: { size: 10 } } } } }
+});
 </script>
+{% endblock %}

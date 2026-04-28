@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block breadcrumb %}
+<li aria-current="page">
+    <div class="flex items-center">
+        <svg class="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path></svg>
+        <span class="ml-1 text-sm font-bold text-gray-500 md:ml-2">Идэвхийн лог</span>
+    </div>
+</li>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto mt-6">
+    <div class="bg-white rounded-2xl shadow border border-gray-100 overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+            <h2 class="text-base font-bold text-gray-700 flex items-center gap-2">
+                <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                </svg>
+                Идэвхийн лог — сүүлийн 200 үйлдэл
+            </h2>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+                    <tr>
+                        <th class="px-4 py-3 text-left">Огноо цаг</th>
+                        <th class="px-4 py-3 text-left">Хэрэглэгч</th>
+                        <th class="px-4 py-3 text-left">Үйлдэл</th>
+                        <th class="px-4 py-3 text-left">Мал (бирк)</th>
+                        <th class="px-4 py-3 text-left">Дэлгэрэнгүй</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for log in logs %}
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-2.5 text-gray-500 whitespace-nowrap">{{ log.timestamp|date:"Y.m.d H:i" }}</td>
+                        <td class="px-4 py-2.5 font-semibold text-gray-700">{{ log.user.get_full_name|default:log.user.username }}</td>
+                        <td class="px-4 py-2.5">
+                            {% if log.action == 'herd_move' %}
+                            <span class="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded-full">{{ log.get_action_display }}</span>
+                            {% elif log.action == 'chip_change' or log.action == 'birk_change' %}
+                            <span class="bg-yellow-100 text-yellow-700 text-xs font-bold px-2 py-0.5 rounded-full">{{ log.get_action_display }}</span>
+                            {% elif log.action == 'vet_record' %}
+                            <span class="bg-green-100 text-green-700 text-xs font-bold px-2 py-0.5 rounded-full">{{ log.get_action_display }}</span>
+                            {% elif log.action == 'exit' %}
+                            <span class="bg-red-100 text-red-700 text-xs font-bold px-2 py-0.5 rounded-full">{{ log.get_action_display }}</span>
+                            {% else %}
+                            <span class="bg-gray-100 text-gray-700 text-xs font-bold px-2 py-0.5 rounded-full">{{ log.get_action_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-2.5 font-mono text-gray-600">{{ log.cow_repr|default:"—" }}</td>
+                        <td class="px-4 py-2.5 text-gray-500">{{ log.details|default:"—" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="px-4 py-10 text-center text-gray-400">Лог бичлэг байхгүй байна.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

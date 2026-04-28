@@ -2,10 +2,11 @@ import openpyxl
 import os
 import json
 from django.db import transaction
-from django.db.models import Count, OuterRef, Subquery, Max, Value, CharField, Q
+from django.db.models import Count, OuterRef, Subquery, Max, Avg, Sum, Value, CharField, Q
+from django.db.models.functions import TruncMonth
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
-from .models import Cow, Breed, LivestockExit, LivestockExitImage, Insemination, WeightLog, HerdMovement, HealthRecord, HealthRecordImage, Diagnosis, Vaccine, VaccinationRecord, ParasiteRecord, IDHistory
+from .models import Cow, Breed, LivestockExit, LivestockExitImage, Insemination, CalvingRecord, WeightLog, HerdMovement, HealthRecord, HealthRecordImage, Diagnosis, Vaccine, VaccinationRecord, ParasiteRecord, IDHistory, AuditLog, SlaughterSalePlan
 from django.shortcuts import redirect, render, get_object_or_404
 from django.http import HttpResponse, JsonResponse
 from .filters import CowFilter
@@ -17,6 +18,15 @@ from dateutil.relativedelta import relativedelta
 from .forms import VetMedicalForm, VaccinationForm, ParasiteForm
 from django.core.paginator import Paginator
 from collections import defaultdict
+
+def write_log(user, action, cow=None, details=''):
+    AuditLog.objects.create(
+        user=user,
+        action=action,
+        cow=cow,
+        cow_repr=str(cow.birk or cow.chip or cow.pk) if cow else '',
+        details=details,
+    )
 
 # ── Эрхийн туслах функцүүд ─────────────────────────────────────
 def can_import_excel(user):
@@ -108,6 +118,187 @@ def dashboard(request):
     return render(request, 'dashboard.html', context)
 
 @role_required('AD', 'MZ')
+def duplicate_check_view(request):
+    # Давхардсан чип
+    dup_chip_values = (
+        Cow.objects.exclude(chip__isnull=True).exclude(chip='')
+        .values('chip').annotate(cnt=Count('id')).filter(cnt__gt=1)
+        .values_list('chip', flat=True)
+    )
+    dup_chips = (
+        Cow.objects.filter(chip__in=dup_chip_values)
+        .select_related('herd', 'breed')
+        .order_by('chip', 'id')
+    )
+    # chip → [мал жагсаалт] dict
+    chip_groups = defaultdict(list)
+    for cow in dup_chips:
+        chip_groups[cow.chip].append(cow)
+
+    # Давхардсан бирк
+    dup_birk_values = (
+        Cow.objects.exclude(birk__isnull=True).exclude(birk='')
+        .values('birk').annotate(cnt=Count('id')).filter(cnt__gt=1)
+        .values_list('birk', flat=True)
+    )
+    dup_birks = (
+        Cow.objects.filter(birk__in=dup_birk_values)
+        .select_related('herd', 'breed')
+        .order_by('birk', 'id')
+    )
+    birk_groups = defaultdict(list)
+    for cow in dup_birks:
+        birk_groups[cow.birk].append(cow)
+
+    return render(request, 'duplicate_check.html', {
+        'chip_groups': dict(chip_groups),
+        'birk_groups': dict(birk_groups),
+        'chip_dup_count': len(chip_groups),
+        'birk_dup_count': len(birk_groups),
+    })
+
+
+@role_required('AD')
+def audit_log_view(request):
+    logs = AuditLog.objects.select_related('user', 'cow').all()[:200]
+    return render(request, 'audit_log.html', {'logs': logs})
+
+
+# ── Нядалгаа / Борлуулалт ─────────────────────────────────────────
+
+@role_required('AD', 'MZ')
+def slaughter_plan_view(request):
+    base_qs = Cow.objects.filter(
+        state__in=['хэвийн', 'хэвийн биш']
+    ).select_related('herd', 'breed', 'color')
+
+    show_all = 'all' in request.GET
+    filter_params = request.GET if not show_all else {}
+    search_keys = ['age', 'herd', 'gender', 'breed', 'no_birk', 'is_pregnant', 'can_slaughter', 'barren_cows']
+    has_filter = any(key in request.GET for key in search_keys)
+    final_params = filter_params.copy()
+    if not show_all and not has_filter:
+        final_params['age'] = '0'
+
+    cow_filter = CowFilter(final_params, queryset=base_qs)
+    cows = cow_filter.qs
+
+    if request.method == 'POST':
+        selected_ids = request.POST.getlist('selected')
+        action_type = request.POST.get('action_type', 'SLAUGHTER')
+        scheduled_date_str = request.POST.get('scheduled_date', '')
+        price = request.POST.get('price') or None
+        notes = request.POST.get('notes', '')
+
+        if not selected_ids:
+            messages.error(request, 'Мал сонгоогүй байна.')
+        elif not scheduled_date_str:
+            messages.error(request, 'Товлосон огноо оруулна уу.')
+        else:
+            action_label = dict(SlaughterSalePlan.ACTION_CHOICES).get(action_type, action_type)
+            selected_cows = Cow.objects.filter(pk__in=selected_ids)
+            plans = [
+                SlaughterSalePlan(
+                    cow=cow,
+                    action_type=action_type,
+                    scheduled_date=scheduled_date_str,
+                    price=price,
+                    notes=notes,
+                    created_by=request.user,
+                )
+                for cow in selected_cows
+            ]
+            SlaughterSalePlan.objects.bulk_create(plans)
+            for cow in selected_cows:
+                write_log(request.user, 'slaughter_plan', cow,
+                          f"{action_label} — {scheduled_date_str}")
+            messages.success(request, f"{len(plans)} малыг амжилттай товлолоо.")
+            return redirect(f"{request.path}?{request.GET.urlencode()}")
+
+    return render(request, 'slaughter_plan.html', {
+        'filter': cow_filter,
+        'cows': cows,
+        'total_count': cows.count(),
+    })
+
+
+@role_required('AD', 'MZ')
+def slaughter_history_view(request):
+    plans = SlaughterSalePlan.objects.select_related('cow', 'cow__herd', 'created_by').all()
+    status_filter = request.GET.get('status', '')
+    if status_filter:
+        plans = plans.filter(status=status_filter)
+    return render(request, 'slaughter_history.html', {
+        'plans': plans,
+        'status_filter': status_filter,
+        'today': date.today().isoformat(),
+    })
+
+
+@role_required('AD', 'MZ')
+def mark_slaughter_done(request, pk):
+    if request.method == 'POST':
+        plan = get_object_or_404(SlaughterSalePlan, pk=pk)
+        actual_date_str = request.POST.get('actual_date') or date.today().isoformat()
+        plan.actual_date = actual_date_str
+        plan.status = 'done'
+        plan.save()
+        cow = plan.cow
+        cow.state = 'үхсэн'
+        cow.save()
+        write_log(request.user, 'slaughter_done', plan.cow,
+                  f"{plan.get_action_type_display()} — {actual_date_str}")
+        messages.success(request, f"{plan.cow.chip or plan.cow.birk} малын бүртгэл хийгдсэн болгогдлоо.")
+    return redirect(request.META.get('HTTP_REFERER', '/slaughter-history/'))
+
+
+@role_required('AD', 'MZ')
+def cancel_slaughter_plan(request, pk):
+    if request.method == 'POST':
+        plan = get_object_or_404(SlaughterSalePlan, pk=pk)
+        plan.status = 'cancelled'
+        plan.save()
+        messages.success(request, "Товлолт цуцлагдлаа.")
+    return redirect(request.META.get('HTTP_REFERER', '/slaughter-history/'))
+
+
+@role_required('AD', 'MZ')
+def export_slaughter_excel(request):
+    plans = SlaughterSalePlan.objects.select_related('cow', 'cow__herd', 'created_by').all()
+    status_filter = request.GET.get('status', '')
+    if status_filter:
+        plans = plans.filter(status=status_filter)
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Нядалгаа-Борлуулалт"
+
+    ws.append(['Чип', 'Бирк', 'Сүрэг', 'Хүйс', 'Нас (сар)', 'Үйлдэл', 'Товлосон огноо',
+               'Хийгдсэн огноо', 'Төлөв', 'Үнэ (₮)', 'Тэмдэглэл', 'Товлосон хэрэглэгч'])
+
+    for plan in plans:
+        c = plan.cow
+        ws.append([
+            c.chip or '',
+            c.birk or '',
+            str(c.herd) if c.herd else '',
+            c.gender,
+            c.age_in_months,
+            plan.get_action_type_display(),
+            plan.scheduled_date.strftime('%Y-%m-%d') if plan.scheduled_date else '',
+            plan.actual_date.strftime('%Y-%m-%d') if plan.actual_date else '',
+            plan.get_status_display(),
+            int(plan.price) if plan.price else '',
+            plan.notes,
+            plan.created_by.get_full_name() or plan.created_by.username if plan.created_by else '',
+        ])
+
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = 'attachment; filename="slaughter_sale.xlsx"'
+    wb.save(response)
+    return response
+
+@role_required('AD', 'MZ')
 def changechip_view(request):
     query = request.GET.get('q', '').strip()
     search_type = request.GET.get('search_type', 'birk') # Default нь бирк
@@ -142,6 +333,9 @@ def changechip_view(request):
             cow.birk = new_birk
             cow.chip = new_chip
             cow.save()
+            for change in changes:
+                action = 'chip_change' if 'Чип' in change else 'birk_change'
+                write_log(request.user, action, cow, change)
             messages.success(request, f"Амжилттай өөрчлөгдлөө: {', '.join(changes)}")
             # ЧУХАЛ: Хайлтын утгыг ШИНЭ утгаар сольж redirect хийнэ
             # Ингэснээр хуудас дахин ачаалагдахад шинэ дугаараараа хайлт хийж мал олдсон байх болно
@@ -204,15 +398,42 @@ def bulk_edit_cows(request):
         formset = CowFormSet(request.POST, queryset=cow_filter.qs)
         if formset.is_valid():
             instances = formset.save(commit=False)
-            for instance in instances:
-                old_instance = Cow.objects.get(pk=instance.pk)
-                if old_instance.herd != instance.herd:
-                    HerdMovement.objects.create(
-                        cow=instance,
-                        from_herd=old_instance.herd,
-                        to_herd=instance.herd
-                    )
-                instance.save()
+            # for instance in instances:
+            #     old_instance = Cow.objects.get(pk=instance.pk)
+            #     if old_instance.herd != instance.herd:
+            #         HerdMovement.objects.create(
+            #             cow=instance,
+            #             from_herd=old_instance.herd,
+            #             to_herd=instance.herd,
+            #         )
+            #         write_log(request.user, 'herd_move', instance,
+            #                   f"{old_instance.herd} → {instance.herd}")
+            #     if old_instance.color != instance.color:
+            #         write_log(request.user, 'color_change', instance,
+            #                   f"{old_instance.color} → {instance.color}")
+            #     instance.save()
+            if instances:
+                # N+1 query засвар: бүх pk-г нэг query-д авах
+                pks = [inst.pk for inst in instances]
+                old_instances = {c.pk: c for c in Cow.objects.filter(pk__in=pks).only('pk', 'herd')}
+
+                movements = []
+                for instance in instances:
+                    old = old_instances.get(instance.pk)
+                    if old and old.herd != instance.herd:
+                        movements.append(HerdMovement(
+                            cow=instance,
+                            from_herd=old.herd,
+                            to_herd=instance.herd
+                        ))
+
+                # Bulk save — нэг transaction дотор
+                with transaction.atomic():
+                    for instance in instances:
+                        instance.save()
+                    if movements:
+                        HerdMovement.objects.bulk_create(movements)
+
             formset.save_m2m()
             messages.success(request, f"{len(instances)} малын мэдээлэл хадгалагдлаа.")
             return redirect(request.get_full_path())
@@ -337,38 +558,369 @@ def export_movements_excel(request):
     wb.save(response)
     return response
 
+ACTIVE_STATES = ['хэвийн', 'хэвийн биш']
+
+@role_required('AD')
+def herd_manage_view(request):
+    from .models import Herd
+
+    if request.method == 'POST':
+        herd_id = request.POST.get('herd_id')
+        herd = get_object_or_404(Herd, pk=herd_id)
+        active_count = herd.cattle.filter(state__in=ACTIVE_STATES).count()
+        if active_count > 0:
+            messages.error(request, f'"{herd.name}" суурьт {active_count} идэвхтэй мал байна. Эхлэн шилжүүлнэ үү.')
+        else:
+            # Хорогдсон малын суурийн холбоосыг арилгаад устгана
+            herd.cattle.all().update(herd=None)
+            herd.delete()
+            messages.success(request, f'"{herd.name}" суурийг амжилттай устгалаа.')
+        return redirect('herd_manage')
+
+    herds = Herd.objects.annotate(
+        cattle_count=Count('cattle', filter=Q(cattle__state__in=ACTIVE_STATES))
+    ).order_by('name')
+    return render(request, 'herd_manage.html', {'herds': herds})
+
+
 @role_required('AD', 'MZ')
 def mortality_dashboard(request):
-    # Шүүлтүүр авах
     start_date = request.GET.get('start_date')
-    end_date = request.GET.get('end_date')
+    end_date   = request.GET.get('end_date')
 
     today = date.today()
-    # Үндсэн шүүлтүүр (Зөвхөн үхсэн тугалнууд)
-    dead_calves = Cow.objects.filter(birth_date__gte=today - relativedelta(months=8), state='үхсэн')
 
+    # ── 1. Сүргийн бүтэц (нэг query-д бүгдийг авна) ───────────────
+    active_cows = Cow.objects.filter(state__in=['хэвийн', 'хэвийн биш'])
+    cow_rows = list(active_cows.select_related('herd', 'breed').values('herd__name', 'birth_date', 'gender', 'breed__name'))
+
+    cutoff_tugal   = today - relativedelta(months=8)
+    cutoff_byaruu  = today - relativedelta(months=18)
+    cutoff_shudlen = today - relativedelta(months=24)
+
+    age_by_herd    = defaultdict(lambda: [0, 0, 0, 0])  # [тугал, бяруу, шүдлэн, насанд хүрсэн]
+    gender_by_herd = defaultdict(lambda: [0, 0])         # [эр, эм]
+    breed_tally    = defaultdict(int)
+
+    for row in cow_rows:
+        herd = row['herd__name'] or 'Тодорхойгүй'
+        bd   = row['birth_date']
+        if bd is None:
+            age_by_herd[herd][3] += 1
+        elif bd >= cutoff_tugal:
+            age_by_herd[herd][0] += 1
+        elif bd >= cutoff_byaruu:
+            age_by_herd[herd][1] += 1
+        elif bd >= cutoff_shudlen:
+            age_by_herd[herd][2] += 1
+        else:
+            age_by_herd[herd][3] += 1
+
+        if row['gender'] == 'Эр':
+            gender_by_herd[herd][0] += 1
+        else:
+            gender_by_herd[herd][1] += 1
+
+        breed_tally[row['breed__name'] or 'Тодорхойгүй'] += 1
+
+    struct_herds = sorted(set(list(age_by_herd.keys()) + list(gender_by_herd.keys())))
+
+    age_datasets_json = json.dumps([
+        {'label': 'Тугал (0-8 сар)',       'data': [age_by_herd[h][0] for h in struct_herds], 'backgroundColor': '#34d399'},
+        {'label': 'Бяруу (8-18 сар)',      'data': [age_by_herd[h][1] for h in struct_herds], 'backgroundColor': '#60a5fa'},
+        {'label': 'Шүдлэн (18-24 сар)',    'data': [age_by_herd[h][2] for h in struct_herds], 'backgroundColor': '#f59e0b'},
+        {'label': 'Насанд хүрсэн (24+ сар)', 'data': [age_by_herd[h][3] for h in struct_herds], 'backgroundColor': '#f87171'},
+    ])
+    gender_datasets_json = json.dumps([
+        {'label': 'Эр', 'data': [gender_by_herd[h][0] for h in struct_herds], 'backgroundColor': '#6366f1'},
+        {'label': 'Эм', 'data': [gender_by_herd[h][1] for h in struct_herds], 'backgroundColor': '#ec4899'},
+    ])
+    breed_sorted      = sorted(breed_tally.items(), key=lambda x: -x[1])
+    breed_dist_labels = [b[0] for b in breed_sorted]
+    breed_dist_data   = [b[1] for b in breed_sorted]
+    total_active      = len(cow_rows)
+
+    # ── 2. Үржлийн үзүүлэлт ─────────────────────────────────────
+    insem_qs = Insemination.objects.values('result').annotate(count=Count('id'))
+    insem_result_map = {row['result']: row['count'] for row in insem_qs}
+    insem_positive = insem_result_map.get('\u042d\u044d\u0440\u044d\u0433', 0)   # 'Эерэг'
+    insem_negative = insem_result_map.get('\u0421\u04e9\u0440\u04e9\u0433', 0)   # 'Сөрөг'
+    insem_pending  = insem_result_map.get('\u0425\u04af\u043b\u044d\u044d\u0433\u0434\u044d\u0436 \u0431\u0443\u0439', 0)  # 'Хүлээгдэж буй'
+    insem_total    = insem_positive + insem_negative + insem_pending
+
+    total_calvings = CalvingRecord.objects.filter(status='success').count()
+    calving_rate   = round(total_calvings / insem_positive * 100, 1) if insem_positive > 0 else 0
+
+    # Сүүлийн 12 сарын тугалын тоо
+    one_year_ago = today - relativedelta(months=12)
+    calves_by_month = (
+        CalvingRecord.objects
+        .filter(calving_date__gte=one_year_ago, status='success')
+        .annotate(month=TruncMonth('calving_date'))
+        .values('month')
+        .annotate(count=Count('id'))
+        .order_by('month')
+    )
+    calves_dict = {row['month'].strftime('%Y-%m'): row['count'] for row in calves_by_month}
+    monthly_labels, monthly_data = [], []
+    for i in range(12):
+        m = today - relativedelta(months=11 - i)
+        monthly_labels.append(m.strftime('%Y/%m'))
+        monthly_data.append(calves_dict.get(m.strftime('%Y-%m'), 0))
+
+    # ── 3. Эрүүл мэндийн үзүүлэлт ───────────────────────────────
+    active_total = total_active  # already computed above
+
+    sick_active = (
+        HealthRecord.objects
+        .filter(status__in=['sick', 'treating', 'quarantine'],
+                cattle__state__in=['хэвийн', 'хэвийн биш'])
+        .values('cattle').distinct().count()
+    )
+    healthy_active = active_total - sick_active
+    illness_rate   = round(sick_active / active_total * 100, 1) if active_total > 0 else 0
+
+    # Оношоор задалсан (top-10)
+    diag_stats  = list(
+        HealthRecord.objects.exclude(diagnosis__isnull=True)
+        .values('diagnosis__name').annotate(count=Count('id')).order_by('-count')[:10]
+    )
+    diag_labels = [d['diagnosis__name'] or 'Тодорхойгүй' for d in diag_stats]
+    diag_data   = [d['count'] for d in diag_stats]
+
+    # Вакцинжуулалтын хамрах хувь (вакцин тус бүрээр өвөрмөц малын тоо)
+    vacc_coverage = list(
+        VaccinationRecord.objects
+        .values('vaccine__name')
+        .annotate(cattle_count=Count('cattle', distinct=True))
+        .order_by('-cattle_count')
+    )
+    vacc_names  = [v['vaccine__name'] for v in vacc_coverage]
+    vacc_counts = [v['cattle_count'] for v in vacc_coverage]
+
+    # ── 4. Жин ба өсөлт ──────────────────────────────────────────
+    # Махны үйлдвэрт бэлэн — section 5-д хэрэгтэй, гэхдээ section 4-д sl_dict дамжуулах тул эрт тооцно
+    _lw_sq_sl = WeightLog.objects.filter(cattle=OuterRef('pk')).order_by('-date_measured').values('weight')[:1]
+    slaughter_ready_qs = Cow.objects.filter(
+        state__in=['хэвийн', 'хэвийн биш']
+    ).annotate(last_weight=Subquery(_lw_sq_sl)).filter(last_weight__gte=350)
+    slaughter_total    = slaughter_ready_qs.count()
+    slaughter_by_herd  = list(
+        slaughter_ready_qs.values('herd__name').annotate(count=Count('id')).order_by('-count')
+    )
+    slaughter_herd_labels = [i['herd__name'] or 'Тодорхойгүй' for i in slaughter_by_herd]
+    slaughter_herd_data   = [i['count'] for i in slaughter_by_herd]
+
+    lw_sq = WeightLog.objects.filter(cattle=OuterRef('pk')).order_by('-date_measured').values('weight')[:1]
+
+    # Дундаж жин сүргээр
+    avg_by_herd = list(
+        Cow.objects.filter(state__in=['хэвийн', 'хэвийн биш'])
+        .annotate(lw=Subquery(lw_sq))
+        .filter(lw__isnull=False)
+        .values('herd__name')
+        .annotate(avg_w=Avg('lw'))
+        .order_by('herd__name')
+    )
+    avg_herd_labels = [i['herd__name'] or 'Тодорхойгүй' for i in avg_by_herd]
+    avg_herd_data   = [round(float(i['avg_w']), 1) for i in avg_by_herd]
+
+    # Жингийн чиг хандлага сараар (сүүлийн 12 сар)
+    wt_trend = list(
+        WeightLog.objects
+        .filter(date_measured__gte=today - relativedelta(months=12))
+        .annotate(month=TruncMonth('date_measured'))
+        .values('month').annotate(avg_w=Avg('weight')).order_by('month')
+    )
+    wt_dict = {r['month'].strftime('%Y-%m'): round(float(r['avg_w']), 1) for r in wt_trend}
+    wt_labels, wt_data = [], []
+    for i in range(12):
+        m = today - relativedelta(months=11 - i)
+        wt_labels.append(m.strftime('%Y/%m'))
+        val = wt_dict.get(m.strftime('%Y-%m'))
+        wt_data.append(val)  # None → null in JSON → gap in chart
+
+    # 350кг+ малын хувь сүргээр
+    total_by_herd = dict(
+        Cow.objects.filter(state__in=['хэвийн', 'хэвийн биш'])
+        .values_list('herd__name').annotate(c=Count('id'))
+    )
+    sl_dict = {(i['herd__name'] or 'Тодорхойгүй'): i['count'] for i in slaughter_by_herd}
+    ready_pct_labels, ready_pct_data = [], []
+    for hname, tot in sorted(total_by_herd.items(), key=lambda x: -x[1]):
+        label = hname or 'Тодорхойгүй'
+        ready_pct_labels.append(label)
+        ready_pct_data.append(round(sl_dict.get(label, 0) / tot * 100, 1) if tot > 0 else 0)
+
+    # ── 5. Тугалын хорогдол ──────────────────────────────────────
+    dead_calves = Cow.objects.filter(birth_date__gte=today - relativedelta(months=8), state='үхсэн')
     if start_date and end_date:
         dead_calves = dead_calves.filter(exit_record__date__range=[start_date, end_date])
 
-    # 1. Шалтгаан (Label: Шалтгаан, Data: Тоо)
-    reason_stats = list(dead_calves.values('exit_record__reason').annotate(count=Count('id')))
-    reason_labels = [i['exit_record__reason'] if i['exit_record__reason'] else "Тодорхойгүй" for i in reason_stats]
-    reason_data = [i['count'] for i in reason_stats]
+    reason_stats  = list(dead_calves.values('exit_record__reason').annotate(count=Count('id')))
+    reason_labels = [i['exit_record__reason'] or "Тодорхойгүй" for i in reason_stats]
+    reason_data   = [i['count'] for i in reason_stats]
 
-    # 2. Малчнаар (Label: Сүргийн нэр, Data: Тоо)
-    herd_stats = list(dead_calves.values('herd__name').annotate(count=Count('id')))
+    herd_stats  = list(dead_calves.values('herd__name').annotate(count=Count('id')))
     herd_labels = [i['herd__name'] for i in herd_stats]
-    herd_data = [i['count'] for i in herd_stats]
+    herd_data   = [i['count'] for i in herd_stats]
 
-    # 3. Үүлдэрээр
-    breed_stats = list(dead_calves.values('breed').annotate(count=Count('id')))
+    breed_stats  = list(dead_calves.values('breed').annotate(count=Count('id')))
     breed_labels = [i['breed'] for i in breed_stats]
-    breed_data = [i['count'] for i in breed_stats]
+    breed_data   = [i['count'] for i in breed_stats]
+
+    # ── Сувай малын хувь (36+ сарын эм, 2 жилд тугаллаагүй) ─────
+    two_years_ago   = today - timedelta(days=730)
+    three_years_ago = today - timedelta(days=1095)
+
+    adult_females = Cow.objects.filter(
+        gender='Эм',
+        state__in=['хэвийн', 'хэвийн биш'],
+        birth_date__lte=three_years_ago,
+    )
+    total_adult_female = adult_females.count()
+
+    barren_qs = adult_females.annotate(
+        last_calf=Max('calves_from_mother__birth_date')
+    ).filter(Q(last_calf__lt=two_years_ago) | Q(last_calf__isnull=True))
+    barren_count  = barren_qs.count()
+    healthy_count = total_adult_female - barren_count
+    barren_pct    = round(barren_count / total_adult_female * 100, 1) if total_adult_female > 0 else 0
+
+    # Сүргээр сувай хувь
+    barren_by_herd = list(
+        barren_qs.values('herd__name').annotate(count=Count('id')).order_by('-count')
+    )
+    barren_herd_labels = [i['herd__name'] or 'Тодорхойгүй' for i in barren_by_herd]
+    barren_herd_data   = [i['count'] for i in barren_by_herd]
+
+    # ── 5. Хорогдлын чиг хандлага ────────────────────────────────
+    # 12 сарын key жагсаалт нэг удаа
+    month_keys   = [(today - relativedelta(months=11-i)).strftime('%Y-%m') for i in range(12)]
+    month_labels = [(today - relativedelta(months=11-i)).strftime('%Y/%m') for i in range(12)]
+
+    # Нийт хорогдол сараар
+    exit_monthly = list(
+        LivestockExit.objects
+        .filter(date__gte=today - relativedelta(months=12))
+        .annotate(month=TruncMonth('date'))
+        .values('month').annotate(count=Count('id')).order_by('month')
+    )
+    exit_monthly_dict = {r['month'].strftime('%Y-%m'): r['count'] for r in exit_monthly}
+    mort_monthly_data = [exit_monthly_dict.get(mk, 0) for mk in month_keys]
+
+    # Хорогдлын төрлөөр сараар (stacked)
+    exit_type_rows = list(
+        LivestockExit.objects
+        .filter(date__gte=today - relativedelta(months=12))
+        .annotate(month=TruncMonth('date'))
+        .values('month', 'exit_type').annotate(count=Count('id'))
+    )
+    _type_buckets = defaultdict(lambda: dict.fromkeys(month_keys, 0))
+    for r in exit_type_rows:
+        mk = r['month'].strftime('%Y-%m')
+        if mk in month_keys:
+            _type_buckets[r['exit_type']][mk] = r['count']
+
+    EXIT_META = [
+        ('DEATH',     'Үхэл',        '#f87171'),
+        ('SLAUGHTER', 'Нядалгаа',    '#fb923c'),
+        ('SALE',      'Борлуулалт',  '#4ade80'),
+        ('LOST',      'Гээдэс',      '#94a3b8'),
+    ]
+    exit_stacked_json = json.dumps([
+        {'label': label, 'data': [_type_buckets[et].get(mk, 0) for mk in month_keys], 'backgroundColor': color}
+        for et, label, color in EXIT_META
+    ])
+
+    # Нийт хорогдол тоолох
+    exit_type_totals = {et: sum(_type_buckets[et].values()) for et, *_ in EXIT_META}
+
+    # ── 6. Нядалгаа / Борлуулалт ─────────────────────────────────
+    plan_status_qs = dict(SlaughterSalePlan.objects.values_list('status').annotate(c=Count('id')))
+    plan_planned   = plan_status_qs.get('planned', 0)
+    plan_done      = plan_status_qs.get('done', 0)
+    plan_cancelled = plan_status_qs.get('cancelled', 0)
+
+    # Хийгдсэн нядалгаа / борлуулалтын төрлөөр
+    done_type_qs = dict(
+        SlaughterSalePlan.objects.filter(status='done')
+        .values_list('action_type').annotate(c=Count('id'))
+    )
+    done_slaughter = done_type_qs.get('SLAUGHTER', 0)
+    done_live_sale = done_type_qs.get('LIVE_SALE', 0)
+
+    # Сарын орлого (actual_date-аар)
+    revenue_rows = list(
+        SlaughterSalePlan.objects
+        .filter(status='done', actual_date__gte=today - relativedelta(months=12), price__isnull=False)
+        .annotate(month=TruncMonth('actual_date'))
+        .values('month').annotate(total=Sum('price')).order_by('month')
+    )
+    revenue_dict  = {r['month'].strftime('%Y-%m'): int(r['total']) for r in revenue_rows}
+    revenue_data  = [revenue_dict.get(mk, 0) for mk in month_keys]
+    total_revenue = sum(revenue_dict.values())
 
     context = {
+        # Сүргийн бүтэц
+        'total_active':          total_active,
+        'struct_herds_json':     json.dumps(struct_herds),
+        'age_datasets_json':     age_datasets_json,
+        'gender_datasets_json':  gender_datasets_json,
+        'breed_dist_labels':     breed_dist_labels,
+        'breed_dist_data':       breed_dist_data,
+        # Хорогдлын чиг хандлага
+        'month_labels':        month_labels,
+        'mort_monthly_data':   mort_monthly_data,
+        'exit_stacked_json':   exit_stacked_json,
+        'exit_type_totals':    exit_type_totals,
+        # Нядалгаа / Борлуулалт
+        'plan_planned':    plan_planned,
+        'plan_done':       plan_done,
+        'plan_cancelled':  plan_cancelled,
+        'done_slaughter':  done_slaughter,
+        'done_live_sale':  done_live_sale,
+        'revenue_data':    revenue_data,
+        'total_revenue':   total_revenue,
+        # Эрүүл мэндийн үзүүлэлт
+        'sick_active':      sick_active,
+        'healthy_active':   healthy_active,
+        'illness_rate':     illness_rate,
+        'diag_labels':      diag_labels,
+        'diag_data':        diag_data,
+        'vacc_names':       vacc_names,
+        'vacc_counts':      vacc_counts,
+        # Жин ба өсөлт
+        'avg_herd_labels':    avg_herd_labels,
+        'avg_herd_data':      avg_herd_data,
+        'wt_labels':          wt_labels,
+        'wt_data':            wt_data,
+        'ready_pct_labels':   ready_pct_labels,
+        'ready_pct_data':     ready_pct_data,
+        # Үржлийн үзүүлэлт
+        'insem_positive':  insem_positive,
+        'insem_negative':  insem_negative,
+        'insem_pending':   insem_pending,
+        'insem_total':     insem_total,
+        'total_calvings':  total_calvings,
+        'calving_rate':    calving_rate,
+        'monthly_labels':  monthly_labels,
+        'monthly_data':    monthly_data,
+        # Тугалын хорогдол
         'reason_labels': reason_labels, 'reason_data': reason_data,
-        'herd_labels': herd_labels, 'herd_data': herd_data,
-        'breed_labels': breed_labels, 'breed_data': breed_data,
+        'herd_labels': herd_labels,     'herd_data': herd_data,
+        'breed_labels': breed_labels,   'breed_data': breed_data,
+        # Махны
+        'slaughter_total':        slaughter_total,
+        'slaughter_herd_labels':  slaughter_herd_labels,
+        'slaughter_herd_data':    slaughter_herd_data,
+        # Сувай
+        'barren_count':       barren_count,
+        'healthy_count':      healthy_count,
+        'total_adult_female': total_adult_female,
+        'barren_pct':         barren_pct,
+        'barren_herd_labels': barren_herd_labels,
+        'barren_herd_data':   barren_herd_data,
     }
     return render(request, 'analytics/calf_mortality.html', context)
 
