@@ -34,19 +34,24 @@ class SafeForeignKeyWidget(ForeignKeyWidget):
             return None
 
 class CowResource(resources.ModelResource):
-    birk = fields.Field(column_name='бирк', attribute='birk')
-    chip = fields.Field(column_name='чип', attribute='chip')
+    birk       = fields.Field(column_name='бирк',        attribute='birk')
+    chip       = fields.Field(column_name='чип',         attribute='chip')
     birth_date = fields.Field(column_name='төрсөн огноо', attribute='birth_date')
-    mother = fields.Field(
-        attribute='mother', 
-        column_name='эхийн чип',
-        widget=ForeignKeyWidget(Cow, 'chip')
-    ) # 'chip' талбараар нь Database-ээс хайна
+    gender     = fields.Field(column_name='хүйс',        attribute='gender')
+    state      = fields.Field(column_name='төлөв',       attribute='state')
+    breed      = fields.Field(column_name='үүлдэр',      attribute='breed',
+                              widget=SafeForeignKeyWidget(Breed, 'name'))
+    color      = fields.Field(column_name='зүс',         attribute='color',
+                              widget=SafeForeignKeyWidget(Color, 'name'))
+    herd       = fields.Field(column_name='суурь',       attribute='herd',
+                              widget=SafeForeignKeyWidget(Herd, 'name'))
+    mother     = fields.Field(column_name='эхийн чип',   attribute='mother',
+                              widget=SafeForeignKeyWidget(Cow, 'chip'))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Алдаануудыг цуглуулах жагсаалт
         self.validation_errors = []
+        self.birk_changes = []   # (chip, old_birk, new_birk)
         self.request = kwargs.get('request')
 
     class Meta:
@@ -106,31 +111,49 @@ class CowResource(resources.ModelResource):
 
         birk_val = row.get('бирк')
         new_chip = row.get('чип')
-        
-        # Өгөгдлийн сангаас мал хайх
-        cow = Cow.objects.filter(birk=birk_val).first()
-        if cow:
-            # 1. Хэрэв өмнө нь чиптэй байсан бол солигдсон эсэхийг шалгах
-            if cow.chip and new_chip and str(cow.chip) != str(new_chip):
-                self.validation_errors.append(f" {birk_val} Биркэнд өөр чиптэй мал бүртгэлтэй байна: ({cow.chip} -> {new_chip})")
-            # 2. Хэрэв өмнө нь чипгүй байсан бол Excel-с none утгаар авна
-            elif not cow.chip and new_chip:
-                self.validation_errors.append(f" {birk_val} чип алгаа: ({cow.chip} -> {new_chip})")
-                pass
+
+        # Чипээр мал хайна (import_id_fields = chip тул чипээр таних)
+        if new_chip:
+            cow = Cow.objects.filter(chip=str(new_chip).strip()).first()
+            if cow:
+                # Чипийг солихыг хоригло
+                if cow.chip and str(cow.chip) != str(new_chip):
+                    self.validation_errors.append(
+                        f"Чип {new_chip}: системд өөр чиптэй мал бүртгэлтэй ({cow.chip} → {new_chip})"
+                    )
+                # Бирк өөрчлөгдсөн бол анхааруулга + IDHistory-д бүртгэхээр тэмдэглэ
+                if birk_val and cow.birk and str(cow.birk) != str(birk_val):
+                    self.birk_changes.append((str(new_chip), str(cow.birk), str(birk_val)))
 
     def after_import(self, dataset, result, **kwargs):
-        # Импорт дууссаны дараа (эсвэл оролдох явцад) алдаа байвал бүгдийг нь гаргана
         if self.validation_errors:
             errors_to_show = ["Импорт зогслоо! Дараах малуудын чип зөрүүтэй байна:"] + self.validation_errors
             raise ValidationError(errors_to_show)
 
     def save_instance(self, instance, is_create, row, **kwargs):
-        # 5. Эхийн чип (Энэ нь 'mother' гэсэн талбарт оноогдоно)
+        # Эхийн чип
         mother_chip = row.get('эхийн чип')
         if mother_chip:
             mother_obj = Cow.objects.filter(chip=str(mother_chip).strip()).first()
             if mother_obj:
                 instance.mother = mother_obj
+
+        # Бирк өөрчлөгдсөн эсэхийг шалгаж IDHistory бүртгэнэ
+        if not is_create and instance.pk:
+            old_birk = Cow.objects.filter(pk=instance.pk).values_list('birk', flat=True).first()
+            new_birk = instance.birk
+            if old_birk and new_birk and str(old_birk) != str(new_birk):
+                super().save_instance(instance, is_create, row, **kwargs)
+                IDHistory.objects.create(
+                    cow=instance,
+                    old_birk=old_birk,
+                    old_chip=None,
+                    reason='Excel импортоор бирк шинэчлэгдлээ',
+                    changed_by=None,
+                )
+                self.birk_changes.append((instance.chip, old_birk, new_birk))
+                return
+
         super().save_instance(instance, is_create, row, **kwargs)   
     
 # 2. Эхлээд Inline ангийг зарлана (ЧУХАЛ!)
@@ -208,14 +231,13 @@ class HealthRecordAdmin(admin.ModelAdmin):
         return request.user.is_superuser or request.user.role in ('AD', 'ME')
 
 class WeightLogResource(resources.ModelResource):
-    cow = fields.Field(column_name='EID', attribute='cattle', widget=ForeignKeyWidget(Cow, 'chip'))
-    weight = fields.Field(column_name='Weight', attribute='weight')
-    date = fields.Field(column_name='Date', attribute='date_measured')
+    cow    = fields.Field(column_name='чип',  attribute='cattle', widget=SafeForeignKeyWidget(Cow, 'chip'))
+    weight = fields.Field(column_name='жин',  attribute='weight')
+    date   = fields.Field(column_name='огноо', attribute='date_measured')
 
     class Meta:
         model = WeightLog
-        fields = ('cow', 'weight','date')
-        # import_id_fields-ийг хоосон орхивол Django мөр болгоныг шинэ өгөгдөл (new record) гэж үзээд шууд нэмнэ. id нэхэхгүй.
+        fields = ('cow', 'weight', 'date')
         import_id_fields = ()
         skip_unchanged = True
         report_skipped = True

@@ -22,3 +22,78 @@ msgstr "Ажиллуулах"
 
 msgid "Cow"
 msgstr "Үхэр"
+
+msgid "Submit"
+msgstr "Импортлох"
+
+msgid "Confirm import"
+msgstr "Импортыг баталгаажуулах"
+
+msgid "Below is a preview of data to be imported. If you are satisfied with the results, click 'Confirm import'"
+msgstr "Импортлох өгөгдлийн урьдчилсан харагдац. Зөв бол 'Импортыг баталгаажуулах' дарна уу."
+
+msgid "This importer will import the following fields: "
+msgstr "Дараах талбаруудыг импортлох болно: "
+
+msgid "This exporter will export the following fields: "
+msgstr "Дараах талбаруудыг экспортлох болно: "
+
+msgid "Select all"
+msgstr "Бүгдийг сонгох"
+
+msgid "Errors"
+msgstr "Алдаанууд"
+
+msgid "Some rows failed to validate"
+msgstr "Зарим мөр алдаатай байна"
+
+msgid "Please correct these errors in your data where possible, then reupload it using the form above."
+msgstr "Өгөгдлөө засаад дахин оруулна уу."
+
+msgid "Row"
+msgstr "Мөр"
+
+msgid "Non field specific"
+msgstr "Талбаргүй алдаа"
+
+msgid "Preview"
+msgstr "Урьдчилсан харагдац"
+
+msgid "New"
+msgstr "Шинэ"
+
+msgid "Skipped"
+msgstr "Алгасав"
+
+msgid "Delete"
+msgstr "Устгах"
+
+msgid "Update"
+msgstr "Шинэчлэх"
+
+msgid "Line number"
+msgstr "Мөр дугаар"
+
+msgid "Are you sure you want to delete the %(object_name)s \"%(escaped_object)s\"? All of the following related items will be deleted:"
+msgstr "%(object_name)s \"%(escaped_object)s\"-г устгахдаа итгэлтэй байна уу? Дараах холбоотой бүх бичлэгүүд мөн устгагдана:"
+
+msgid "Deleting the %(object_name)s \"%(escaped_object)s\" would result in deleting related objects, but your account doesn't have permission to delete the following types of objects:"
+msgstr "%(object_name)s \"%(escaped_object)s\"-г устгахад холбоотой объектуудыг мөн устгах шаардлагатай боловч таны эрхэд дараах төрлийн объектуудыг устгах зөвшөөрөл байхгүй байна:"
+
+msgid "Deleting the %(object_name)s \"%(escaped_object)s\" would require deleting the following protected related objects:"
+msgstr "%(object_name)s \"%(escaped_object)s\"-г устгахын тулд дараах хамгаалалттай холбоотой объектуудыг устгах шаардлагатай:"
+
+msgid "Objects"
+msgstr "Бичлэгүүд"
+
+msgid "Summary"
+msgstr "Хураангуй"
+
+msgid "Yes, I'm sure"
+msgstr "Тийм, устга"
+
+msgid "No, take me back"
+msgstr "Үгүй, буцах"
+
+msgid "%(model_name)s matching query does not exist."
+msgstr "%(model_name)s: тохирох бичлэг олдсонгүй."

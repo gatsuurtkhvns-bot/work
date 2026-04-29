@@ -466,7 +466,7 @@ class HealthRecordImage(models.Model):
 class WeightLog(models.Model):
     cattle = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='weights', verbose_name="Чип №")
     weight = models.DecimalField(max_digits=6, decimal_places=2, verbose_name="Жин (кг)")
-    date_measured = models.DateField(auto_now_add=True, verbose_name="Хэмжсэн огноо")
+    date_measured = models.DateField(default=date.today, verbose_name="Хэмжсэн огноо")
     
     # Жин хэмжих үеийн нөхцөл байдал
     note = models.CharField(max_length=255, blank=True, verbose_name="Тэмдэглэл (Тэжээл нэмсэн, вакцин г.м)")
