@@ -9,7 +9,7 @@ from django.utils.html import format_html
 from import_export import resources, fields
 from import_export.widgets import ForeignKeyWidget
 from import_export.admin import ImportExportModelAdmin
-from .models import Users, Herd, SireGroup, Breed, Color, Cow, Insemination, HealthRecord, WeightLog, IDHistory, LivestockExit, Diagnosis, Vaccine, Parasite
+from .models import Users, Herd, SireGroup, Breed, Color, Cow, Insemination, HealthRecord, WeightLog, IDHistory, LivestockExit, Diagnosis, Vaccine, Parasite, OtherAnimal, HerdPregnancyColor
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
@@ -337,3 +337,20 @@ class VaccineAdmin(admin.ModelAdmin):
 class ParasiteAdmin(admin.ModelAdmin):
     list_display = ('name', 'manufacturer')
     search_fields = ('name',)
+
+@_vet_full_access
+@admin.register(OtherAnimal)
+class OtherAnimalAdmin(admin.ModelAdmin):
+    list_display = ('species', 'tag_no', 'herd', 'breed', 'color', 'gender', 'birth_year', 'state')
+    list_filter = ('species', 'gender', 'state', 'herd', 'breed')
+    search_fields = ('tag_no',)
+
+
+class HerdPregnancyColorInline(admin.TabularInline):
+    model = HerdPregnancyColor
+    extra = 1
+
+@admin.register(HerdPregnancyColor)
+class HerdPregnancyColorAdmin(admin.ModelAdmin):
+    list_display = ('herd', 'month_from', 'month_to', 'color', 'label')
+    list_filter = ('herd',)

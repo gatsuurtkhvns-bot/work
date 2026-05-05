@@ -54,6 +54,41 @@
                         class="block w-full p-2 pl-10 text-sm text-gray-900 border border-gray-300 rounded-xl bg-white focus:ring-blue-500 focus:border-blue-500 shadow-sm" 
                         placeholder="Бирк эсвэл Чипний дугаараар шууд хайх...">
                 </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-500 mb-1">
+                        💉 Энэ вакцин хийлгээгүй:
+                    </label>
+                    <select name="not_vaccinated" class="w-full p-1 rounded-xl border border-gray-300 text-sm">
+                        <option value="">— Бүгд —</option>
+                        {% for v in all_vaccines %}
+                        <option value="{{ v.id }}" {% if not_vaccinated == v.id|stringformat:"s" %}selected{% endif %}>
+                            {{ v.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-500 mb-1">
+                        🐛 Энэ туулга хийлгээгүй:
+                    </label>
+                    <select name="not_treated" class="w-full p-1 rounded-xl border border-gray-300 text-sm">
+                        <option value="">— Бүгд —</option>
+                        {% for p in all_parasites %}
+                        <option value="{{ p.id }}" {% if not_treated == p.id|stringformat:"s" %}selected{% endif %}>
+                            {{ p.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="flex items-end gap-2">
+                    <label class="flex items-center gap-2 cursor-pointer select-none px-3 py-2 rounded-xl border text-sm font-bold transition-colors
+                        {% if only_sick %}bg-orange-500 text-white border-orange-500{% else %}bg-white text-gray-600 border-gray-300 hover:bg-orange-50{% endif %}">
+                        <input type="checkbox" name="only_sick" value="1"
+                            {% if only_sick %}checked{% endif %}
+                            class="hidden" onchange="this.form.submit()">
+                        🤒 Өвчтэй мал
+                    </label>
+                </div>
                 <button type="submit" class="bg-blue-600 text-white rounded-lg px-4 py-2 hover:bg-blue-700">🔍 Шүүх</button>
             </form>
         </div>
@@ -72,7 +107,8 @@
                                         </th>
                                         <th class="px-3 py-1 text-left text-xs font-bold uppercase">Бирк / Чип</th>
                                         <th class="px-3 py-1 text-left text-xs font-bold uppercase">Суурь / Төлөв</th>
-                                        <th class="px-3 py-1 text-left text-xs font-bold uppercase"> Хүйс / Нас / Үүлдэр</th>
+                                        <th class="px-3 py-1 text-left text-xs font-bold uppercase">Хүйс / Нас / Үүлдэр</th>
+                                        <th class="px-3 py-1 w-8"></th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-200">
@@ -87,10 +123,17 @@
                                                 {{ cow.state|upper }}
                                             </span>
                                         </td>
-                                        <td class="px-6 py-4 text-sm">{{ cow.gender }} / {{ cow.age_display }} <br> 
-                                            <span class="px-2 py-0.5 rounded-full text-[10px] ">
-                                                 {{ cow.breed|upper }}
+                                        <td class="px-6 py-4 text-sm">{{ cow.gender }} / {{ cow.age_display }} <br>
+                                            <span class="px-2 py-0.5 rounded-full text-[10px]">
+                                                {{ cow.breed|upper }}
                                             </span>
+                                        </td>
+                                        <td class="px-3 py-4">
+                                            <button type="button" onclick="openHealthDrawer({{ cow.pk }})"
+                                                title="Эрүүл мэндийн түүх"
+                                                class="text-gray-400 hover:text-blue-600 transition-colors">
+                                                <i class="fa-solid fa-clock-rotate-left text-sm"></i>
+                                            </button>
                                         </td>
                                     </tr>
                                     {% endfor %}
@@ -1247,6 +1290,13 @@
                                         <td class="px-6 py-4 text-sm">${c.gender} / ${c.age}<br>
                                             <span class="px-2 py-0.5 rounded-full text-[10px]">${c.breed.toUpperCase()}</span>
                                         </td>
+                                        <td class="px-3 py-4">
+                                            <button type="button" onclick="openHealthDrawer(${c.id})"
+                                                title="Эрүүл мэндийн түүх"
+                                                class="text-gray-400 hover:text-blue-600 transition-colors">
+                                                <i class="fa-solid fa-clock-rotate-left text-sm"></i>
+                                            </button>
+                                        </td>
                                     </tr>`).join('');
                             }
                             if (pagination) pagination.innerHTML = '';
@@ -1786,4 +1836,153 @@
             }
         }
     </script>
+
+<!-- ══ ЭРҮҮЛ МЭНДИЙН ТҮҮХИЙН DRAWER ══ -->
+<div id="health-drawer-backdrop"
+    class="hidden fixed inset-0 bg-black/40 z-[900]"
+    onclick="closeHealthDrawer()"></div>
+
+<div id="health-drawer"
+    class="fixed top-0 right-0 h-full w-full max-w-lg bg-white shadow-2xl z-[901]
+           transform translate-x-full transition-transform duration-300 flex flex-col">
+
+    <!-- Header -->
+    <div class="bg-gray-800 text-white px-5 py-4 flex items-center justify-between flex-shrink-0">
+        <div>
+            <div class="font-extrabold text-base" id="drawer-title">—</div>
+            <div class="text-xs text-gray-400 mt-0.5" id="drawer-subtitle">—</div>
+        </div>
+        <button onclick="closeHealthDrawer()" class="text-gray-400 hover:text-white transition-colors">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+    </div>
+
+    <!-- Tabs -->
+    <div class="flex border-b border-gray-200 bg-gray-50 flex-shrink-0">
+        <button onclick="drawerTab('illness')" id="dtab-illness"
+            class="dtab flex-1 py-2.5 text-xs font-bold border-b-2 border-blue-600 text-blue-700 bg-white flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-stethoscope"></i> Өвчлөл
+        </button>
+        <button onclick="drawerTab('vacc')" id="dtab-vacc"
+            class="dtab flex-1 py-2.5 text-xs font-bold border-b-2 border-transparent text-gray-500 hover:bg-gray-50 flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-syringe text-green-500"></i> Вакцин
+        </button>
+        <button onclick="drawerTab('parasite')" id="dtab-parasite"
+            class="dtab flex-1 py-2.5 text-xs font-bold border-b-2 border-transparent text-gray-500 hover:bg-gray-50 flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-bug text-amber-500"></i> Туулга
+        </button>
+    </div>
+
+    <!-- Spinner -->
+    <div id="drawer-spinner" class="flex-1 flex items-center justify-center">
+        <div class="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
+    </div>
+
+    <!-- Content -->
+    <div id="drawer-content" class="hidden flex-1 overflow-y-auto">
+        <div id="dpanel-illness" class="p-4 space-y-3"><div id="illness-list"></div></div>
+        <div id="dpanel-vacc"    class="hidden p-4 space-y-3"><div id="vacc-list"></div></div>
+        <div id="dpanel-parasite" class="hidden p-4 space-y-3"><div id="parasite-list"></div></div>
+    </div>
+</div>
+
+<script>
+const STATUS_LABELS = { sick:'Өвчтэй', treating:'Эмчилж буй', recovered:'Эдгэрсэн', quarantine:'Тусгаарласан' };
+const STATUS_CLS    = { sick:'bg-red-100 text-red-700', treating:'bg-yellow-100 text-yellow-700',
+                        recovered:'bg-green-100 text-green-700', quarantine:'bg-purple-100 text-purple-700' };
+
+function openHealthDrawer(cowId) {
+    const spinner = document.getElementById('drawer-spinner');
+    const content = document.getElementById('drawer-content');
+    document.getElementById('drawer-title').textContent    = 'Уншиж байна...';
+    document.getElementById('drawer-subtitle').textContent = '';
+    spinner.classList.remove('hidden');
+    content.classList.add('hidden');
+    document.getElementById('health-drawer-backdrop').classList.remove('hidden');
+    document.getElementById('health-drawer').classList.remove('translate-x-full');
+    drawerTab('illness');
+
+    fetch(`/cow/${cowId}/health-history/`)
+        .then(r => r.json())
+        .then(data => {
+            const c = data.cow;
+            document.getElementById('drawer-title').textContent =
+                `${c.birk || c.chip || '—'}  •  ${c.herd}`;
+            document.getElementById('drawer-subtitle').textContent =
+                `${c.gender} / ${c.age} / ${c.breed} — ${c.state.toUpperCase()}`;
+
+            document.getElementById('illness-list').innerHTML = !data.illness.length
+                ? emptyMsg('Өвчлөлийн бүртгэл алга')
+                : data.illness.map(r => `
+                <div class="bg-white border border-gray-200 rounded-xl p-3 shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-bold text-sm">${r.diagnosis__name || '—'}</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${STATUS_CLS[r.status]||'bg-gray-100 text-gray-600'}">
+                            ${STATUS_LABELS[r.status]||r.status}</span>
+                    </div>
+                    <div class="text-xs text-gray-500">${r.discovered_date||''}
+                        ${r.follow_up_date?` → дахин: <strong>${r.follow_up_date}</strong>`:''}
+                    </div>
+                    ${r.symptoms  ?`<div class="text-xs text-gray-600 mt-1"><span class="font-semibold">Шинж:</span> ${r.symptoms}</div>`:''}
+                    ${r.treatment ?`<div class="text-xs text-gray-600"><span class="font-semibold">Эмчилгээ:</span> ${r.treatment}</div>`:''}
+                    ${r.vet_notes ?`<div class="text-xs text-gray-400 italic mt-1">${r.vet_notes}</div>`:''}
+                </div>`).join('');
+
+            document.getElementById('vacc-list').innerHTML = !data.vaccinations.length
+                ? emptyMsg('Вакцины бүртгэл алга')
+                : data.vaccinations.map(r => `
+                <div class="bg-white border border-green-100 rounded-xl p-3 shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-bold text-sm">${r.vaccine__name||'—'}</span>
+                        <span class="text-xs text-gray-500">${r.vaccinated_date||''}</span>
+                    </div>
+                    ${r.dose     ?`<div class="text-xs text-gray-600"><span class="font-semibold">Тун:</span> ${r.dose}</div>`:''}
+                    ${r.vet_notes?`<div class="text-xs text-gray-400 italic mt-1">${r.vet_notes}</div>`:''}
+                </div>`).join('');
+
+            document.getElementById('parasite-list').innerHTML = !data.parasites.length
+                ? emptyMsg('Туулганы бүртгэл алга')
+                : data.parasites.map(r => `
+                <div class="bg-white border border-amber-100 rounded-xl p-3 shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-bold text-sm">${r.drug_name__name||'—'}</span>
+                        <span class="text-xs text-gray-500">${r.treated_date||''}</span>
+                    </div>
+                    ${r.dose         ?`<div class="text-xs text-gray-600"><span class="font-semibold">Тун:</span> ${r.dose}</div>`:''}
+                    ${r.next_due_date?`<div class="text-xs text-gray-600"><span class="font-semibold">Давтах:</span> ${r.next_due_date}</div>`:''}
+                    ${r.vet_notes    ?`<div class="text-xs text-gray-400 italic mt-1">${r.vet_notes}</div>`:''}
+                </div>`).join('');
+
+            spinner.classList.add('hidden');
+            content.classList.remove('hidden');
+        })
+        .catch(() => {
+            document.getElementById('drawer-title').textContent = 'Алдаа гарлаа';
+            spinner.classList.add('hidden');
+        });
+}
+
+function closeHealthDrawer() {
+    document.getElementById('health-drawer').classList.add('translate-x-full');
+    document.getElementById('health-drawer-backdrop').classList.add('hidden');
+}
+
+function drawerTab(name) {
+    ['illness','vacc','parasite'].forEach(t => {
+        document.getElementById('dpanel-' + t).classList.toggle('hidden', t !== name);
+        const btn = document.getElementById('dtab-' + t);
+        btn.classList.toggle('border-blue-600',    t === name);
+        btn.classList.toggle('text-blue-700',      t === name);
+        btn.classList.toggle('bg-white',           t === name);
+        btn.classList.toggle('border-transparent', t !== name);
+        btn.classList.toggle('text-gray-500',      t !== name);
+    });
+}
+
+function emptyMsg(msg) {
+    return `<div class="text-center py-12 text-gray-400 text-sm">${msg}</div>`;
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeHealthDrawer(); });
+</script>
 {% endblock %}

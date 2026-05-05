@@ -113,6 +113,13 @@
                 <h2 class="text-xl font-bold text-gray-800">Давхардал шалгах</h2>
                 <p class="text-gray-500 text-sm mt-2">Давхардсан чип / бирк илрүүлэх</p>
             </a>
+            <a href="{% url 'weight_chart' %}" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-indigo-400">
+                <div class="text-indigo-500 text-5xl mb-4 group-hover:scale-110 transition-transform">
+                    <i class="fa-solid fa-chart-line"></i>
+                </div>
+                <h2 class="text-xl font-bold text-gray-800">Жингийн график</h2>
+                <p class="text-gray-500 text-sm mt-2">Олон малын өсөлтийг харьцуулах</p>
+            </a>
             {% if user.role == 'AD' %}
             <a href="{% url 'audit_log' %}" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-gray-500">
                 <div class="text-gray-500 text-5xl mb-4 group-hover:scale-110 transition-transform">
@@ -125,9 +132,9 @@
         </div>
         {% endif %}
 
-        <!-- Малын эмч + Админ хэсэг -->
-        {% if user.role == 'AD' or user.role == 'ME' %}
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Малын эмч + Мал зүйч + Админ хэсэг -->
+        {% if user.role == 'AD' or user.role == 'ME' or user.role == 'MZ' %}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
 
             {% if user.role == 'ME' %}
             <a href="/admin/" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-blue-400">
@@ -139,12 +146,28 @@
             </a>
             {% endif %}
 
+            {% if user.role == 'AD' or user.role == 'ME' %}
             <a href="{% url 'add_vet_visit' %}" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-green-300">
                 <div class="text-green-500 text-5xl mb-4 group-hover:scale-110 transition-transform">
                     <i class="fa-solid fa-user-doctor"></i>
                 </div>
                 <h2 class="text-xl font-bold text-gray-800">Малын эмч</h2>
                 <p class="text-gray-500 text-sm mt-2">Малын эмч малд хийсэн эмчилгээ</p>
+            </a>
+
+            <a href="{% url 'other_animal_vet' %}" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-teal-300">
+                <div class="text-teal-500 text-5xl mb-4 group-hover:scale-110 transition-transform">🐑</div>
+                <h2 class="text-xl font-bold text-gray-800">Бусад мал</h2>
+                <p class="text-gray-500 text-sm mt-2">Хонь, ямаа, морины эмнэлгийн бүртгэл</p>
+            </a>
+            {% endif %}
+
+            <a href="{% url 'calving_calendar' %}" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-pink-400">
+                <div class="text-pink-500 text-5xl mb-4 group-hover:scale-110 transition-transform">
+                    <i class="fa-solid fa-calendar-days"></i>
+                </div>
+                <h2 class="text-xl font-bold text-gray-800">Төллөлтийн хуанли</h2>
+                <p class="text-gray-500 text-sm mt-2">Хээлтэй үнээний төллөх хугацаа</p>
             </a>
         </div>
         {% endif %}

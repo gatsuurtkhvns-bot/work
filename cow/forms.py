@@ -1,10 +1,6 @@
 from django import forms
-from .models import HealthRecord, VaccinationRecord, ParasiteRecord, Parasite
+from .models import HealthRecord, VaccinationRecord, ParasiteRecord, Parasite, Users
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Нийтлэг CSS class — бүх input-д ижил загвар
-# ─────────────────────────────────────────────────────────────────────────────
 _INPUT = (
     'w-full pl-2.5 bg-white border border-gray-300 rounded-xl '
     'focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm shadow-sm'
@@ -14,47 +10,61 @@ _TEXTAREA = (
     'focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm shadow-sm resize-none'
 )
 
+def _inp(**extra):
+    return forms.TextInput(attrs={'class': _INPUT, **extra})
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 1. Өвчлөл / Эмчилгээ / Хорогдол — HealthRecord + LivestockExit
-# ─────────────────────────────────────────────────────────────────────────────
+def _sel():
+    return forms.Select(attrs={'class': _INPUT})
+
+def _date():
+    return forms.DateInput(attrs={'class': _INPUT, 'type': 'date'})
+
+def _ta(rows=2, placeholder=''):
+    return forms.Textarea(attrs={'class': _TEXTAREA, 'rows': rows, 'placeholder': placeholder})
+
+
+class ProfileEditForm(forms.ModelForm):
+    class Meta:
+        model  = Users
+        fields = ['first_name', 'last_name', 'phone', 'birth_date', 'gender']
+        widgets = {
+            'first_name': _inp(placeholder='Нэр'),
+            'last_name':  _inp(placeholder='Овог'),
+            'phone':      _inp(placeholder='99xxxxxx'),
+            'birth_date': _date(),
+            'gender':     _sel(),
+        }
+        labels = {
+            'first_name': 'Нэр',
+            'last_name':  'Овог',
+            'phone':      'Утасны дугаар',
+            'birth_date': 'Төрсөн огноо',
+            'gender':     'Хүйс',
+        }
+
+
 class VetMedicalForm(forms.ModelForm):
-    """
-    Зөвхөн өвчлөл, эмчилгээ, хорогдол бүртгэх форм.
-    Вакцин энд байхгүй — VaccinationForm тусдаа.
-    """
-
     ACTION_CHOICES = [
         ('SICK',     'Өвчлөл бүртгэх'),
         ('TREATING', 'Эмчилгээ хийсэн'),
         ('DEATH',    'Хорогдол бүртгэх'),
     ]
-
     action_type = forms.ChoiceField(
-        choices=ACTION_CHOICES,
-        label="Үйлдэл",
-        widget=forms.Select(attrs={'class': _INPUT}),
+        choices=ACTION_CHOICES, label="Үйлдэл", widget=_sel(),
     )
-
-    # Diagnosis-ийн ID-г JS-ээр дамжуулна — queryset шаардлагагүй
     diagnosis = forms.IntegerField(
-        required=False,
-        label="Онош / Шалтгаан",
-        widget=forms.Select(attrs={'class': _INPUT}),
+        required=False, label="Онош / Шалтгаан", widget=_sel(),
     )
 
     class Meta:
         model  = HealthRecord
         fields = ['symptoms', 'treatment', 'vet_notes', 'discovered_date', 'follow_up_date']
         widgets = {
-            'symptoms':       forms.Textarea(attrs={'class': _TEXTAREA, 'rows': 2,
-                                                    'placeholder': 'Шинж тэмдэг...'}),
-            'treatment':      forms.Textarea(attrs={'class': _TEXTAREA, 'rows': 2,
-                                                    'placeholder': 'Хийгдсэн эмчилгээ...'}),
-            'vet_notes':      forms.Textarea(attrs={'class': _TEXTAREA, 'rows': 2,
-                                                    'placeholder': 'Нэмэлт тэмдэглэл...'}),
-            'discovered_date': forms.DateInput(attrs={'class': _INPUT, 'type': 'date'}),
-            'follow_up_date':  forms.DateInput(attrs={'class': _INPUT, 'type': 'date'}),
+            'symptoms':        _ta(placeholder='Шинж тэмдэг...'),
+            'treatment':       _ta(placeholder='Хийгдсэн эмчилгээ...'),
+            'vet_notes':       _ta(placeholder='Нэмэлт тэмдэглэл...'),
+            'discovered_date': _date(),
+            'follow_up_date':  _date(),
         }
         labels = {
             'symptoms':        'Шинж тэмдэг',
@@ -64,56 +74,46 @@ class VetMedicalForm(forms.ModelForm):
             'follow_up_date':  'Дахин үзлэгийн огноо',
         }
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 2. Вакцин — VaccinationRecord
-# ─────────────────────────────────────────────────────────────────────────────
-class VaccinationForm(forms.ModelForm):
-    """
-    Вакцин бүртгэх форм.
-    Малын жагсаалтаас сонгосон бүх малд нэгэн зэрэг хэрэглэнэ.
-    """
 
+class VaccinationForm(forms.ModelForm):
     class Meta:
         model  = VaccinationRecord
         fields = ['vaccine', 'vaccinated_date', 'dose', 'vet_notes']
         widgets = {
-            'vaccine': forms.Select(attrs={'class': _INPUT}),
-            'vaccinated_date': forms.DateInput(attrs={'class': _INPUT,'type':  'date',}),
-            'dose': forms.TextInput(attrs={'class':_INPUT,' placeholder': 'Жишээ: 2мл',}),
-            'vet_notes': forms.Textarea(attrs={'class':_TEXTAREA,'rows':2,'placeholder': 'Нэмэлт тэмдэглэл...',}),
+            'vaccine':         _sel(),
+            'vaccinated_date': _date(),
+            'dose':            _inp(placeholder='Жишээ: 2мл'),
+            'vet_notes':       _ta(placeholder='Нэмэлт тэмдэглэл...'),
         }
         labels = {
-            'vaccine':        'Вакцин',
+            'vaccine':         'Вакцин',
             'vaccinated_date': 'Хийсэн огноо',
-            'dose':           'Тун',
-            'vet_notes':      'Эмчийн тэмдэглэл',
+            'dose':            'Тун',
+            'vet_notes':       'Эмчийн тэмдэглэл',
         }
 
-# ── ШИНЭ: Паразитын эмчилгээний форм ──────────────────────────────────────
+
 class ParasiteForm(forms.ModelForm):
-    """
-    Туулга / паразитын эмчилгээний бүртгэл.
-    VaccinationForm-тэй адил бүтэц — сонгосон малуудад нэгэн зэрэг хэрэглэнэ.
-    """
     drug_name = forms.ModelChoiceField(
         queryset=Parasite.objects.all(),
         label="Туулганы нэр",
         empty_label="— Туулга сонгох —",
-        widget=forms.Select(attrs={'class': _INPUT}),
+        widget=_sel(),
     )
+
     class Meta:
-        model  = ParasiteRecord   # cattle талбарыг view-д оноох тул энд байхгүй
+        model  = ParasiteRecord
         fields = ['drug_name', 'dose', 'treated_date', 'next_due_date', 'vet_notes']
         widgets = {
-            'dose':          forms.TextInput(attrs={'class': _INPUT, 'placeholder': 'Жишээ: 1мл/кг'}),
-            'treated_date':  forms.DateInput(attrs={'class': _INPUT, 'type': 'date'}),
-            'next_due_date': forms.DateInput(attrs={'class': _INPUT, 'type': 'date'}),
-            'vet_notes':     forms.Textarea(attrs={'class': _TEXTAREA, 'rows': 2, 'placeholder': 'Нэмэлт тэмдэглэл...'}),
+            'dose':          _inp(placeholder='Жишээ: 1мл/кг'),
+            'treated_date':  _date(),
+            'next_due_date': _date(),
+            'vet_notes':     _ta(placeholder='Нэмэлт тэмдэглэл...'),
         }
         labels = {
-            'drug_name':      'Эмийн нэр',
-            'dose':           'Тун',
-            'treated_date':   'Хийсэн огноо',
-            'next_due_date':  'Давтан хийх огноо',
-            'vet_notes':      'Тэмдэглэл',
+            'drug_name':    'Эмийн нэр',
+            'dose':         'Тун',
+            'treated_date': 'Хийсэн огноо',
+            'next_due_date':'Давтан хийх огноо',
+            'vet_notes':    'Тэмдэглэл',
         }

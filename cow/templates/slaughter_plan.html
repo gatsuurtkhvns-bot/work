@@ -165,6 +165,23 @@
                 class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-lg text-sm transition-colors">
                 Товлох
             </button>
+
+            <hr class="my-4 border-gray-200">
+            <h3 class="text-sm font-bold text-gray-700 mb-3">📄 Гэрчилгээ</h3>
+            <form id="cert-form" method="post" action="{% url 'generate_certificate' %}" target="_blank">
+                {% csrf_token %}
+                <div id="cert-hidden-ids"></div>
+                <div class="mb-3">
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Хаашаа илгээсэн:</label>
+                    <input type="text" name="destination"
+                        class="w-full p-2 text-sm border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                        placeholder="Байгууллага, хаяг...">
+                </div>
+                <button type="submit" onclick="return prepCertForm(event)"
+                    class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2.5 rounded-lg text-sm transition-colors">
+                    Гэрчилгээ татах
+                </button>
+            </form>
         </div>
     </div>
 </div>
@@ -197,6 +214,21 @@ function confirmPlan(e) {
     if (!date) { alert('Товлосон огноо оруулна уу.'); return false; }
     const type = document.getElementById('action_type').options[document.getElementById('action_type').selectedIndex].text;
     return confirm(`${cnt} малыг ${type} — ${date} өдөр товлох уу?`);
+}
+
+function prepCertForm(e) {
+    const checked = document.querySelectorAll('.cow-checkbox:checked');
+    if (checked.length === 0) { alert('Мал сонгоогүй байна.'); return false; }
+    const container = document.getElementById('cert-hidden-ids');
+    container.innerHTML = '';
+    checked.forEach(cb => {
+        const inp = document.createElement('input');
+        inp.type = 'hidden';
+        inp.name = 'selected';
+        inp.value = cb.value;
+        container.appendChild(inp);
+    });
+    return true;
 }
 </script>
 {% endblock %}

@@ -40,7 +40,7 @@ class Users(AbstractUser): # AbstractUser-аас удамшуулна
     role = models.CharField(max_length=4, choices = ROLE_IN_CHOICES, default=ROLE_MALCHIN)
     phone = models.CharField(max_length=20, blank=True, null=True)
     
-    VET_ALLOWED_MODELS = {'vaccine', 'parasite', 'healthrecord', 'diagnosis', 'livestockexit'}
+    VET_ALLOWED_MODELS = {'vaccine', 'parasite', 'healthrecord', 'diagnosis', 'livestockexit', 'otheranimal'}
 
     def has_module_perms(self, app_label):
         if self.is_active and self.is_superuser:
@@ -95,9 +95,9 @@ class AuditLog(models.Model):
         return f"{self.timestamp:%Y-%m-%d %H:%M} | {self.user} | {self.get_action_display()} | {self.cow_repr}"
 
 class Herd(models.Model):
-    name = models.CharField(max_length=100) # Жишээ нь: "Улаан толгойн сүрэг"
+    name = models.CharField(max_length=100, verbose_name="Суурийн нэр")
     location = models.CharField(max_length=200, verbose_name="Бэлчээр бүс", blank=True, null=True)
-    description = models.TextField(blank=True, null=True)
+    description = models.TextField(blank=True, null=True, verbose_name="Тайлбар")
     herders = models.ManyToManyField(Users, related_name='herds', verbose_name="Хариуцсан малчид", blank=True)
     
     class Meta:
@@ -107,6 +107,57 @@ class Herd(models.Model):
     def __str__(self):
         return self.name
     
+class OtherAnimal(models.Model):
+    SPECIES_CHOICES = [
+        ('хонь', 'Хонь'),
+        ('ямаа', 'Ямаа'),
+        ('морь', 'Морь'),
+    ]
+    STATE_CHOICES = [
+        ('хэвийн',     'Хэвийн'),
+        ('хэвийн биш', 'Хэвийн биш'),
+        ('гарсан',     'Гарсан'),
+    ]
+    GENDER_CHOICES = [('эр', 'Эр'), ('эм', 'Эм')]
+
+    species    = models.CharField(max_length=10, choices=SPECIES_CHOICES, verbose_name="Малын төрөл")
+    tag_no     = models.CharField(max_length=30, verbose_name="Дугаар")
+    herd       = models.ForeignKey('Herd', on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='other_animals', verbose_name="Суурь")
+    breed      = models.ForeignKey('Breed', on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='other_animals', verbose_name="Үүлдэр")
+    color      = models.ForeignKey('Color', on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='other_animals', verbose_name="Зүс")
+    gender     = models.CharField(max_length=5, choices=GENDER_CHOICES, default='эм', verbose_name="Хүйс")
+    birth_year = models.PositiveIntegerField(null=True, blank=True, verbose_name="Төрсөн жил")
+    state      = models.CharField(max_length=20, choices=STATE_CHOICES, default='хэвийн', verbose_name="Төлөв")
+
+    class Meta:
+        verbose_name = "Бусад мал"
+        verbose_name_plural = "Бусад малын бүртгэл"
+        ordering = ['species', 'tag_no']
+
+    def __str__(self):
+        return f"{self.get_species_display()} — {self.tag_no}"
+
+
+class HerdPregnancyColor(models.Model):
+    herd       = models.ForeignKey(Herd, on_delete=models.CASCADE, related_name='pregnancy_colors',
+                                   verbose_name="Суурь")
+    month_from = models.PositiveSmallIntegerField(verbose_name="Сараас (≥)")
+    month_to   = models.PositiveSmallIntegerField(verbose_name="Сар хүртэл (<)")
+    color      = models.CharField(max_length=7, verbose_name="Өнгө (hex)")   # #RRGGBB
+    label      = models.CharField(max_length=50, blank=True, verbose_name="Нэр")
+
+    class Meta:
+        ordering = ['herd', 'month_from']
+        verbose_name = "Суурийн жирэмсний өнгө"
+        verbose_name_plural = "Суурийн жирэмсний өнгө зб"
+
+    def __str__(self):
+        return f"{self.herd} | {self.month_from}–{self.month_to} сар | {self.color}"
+
+
 class SireGroup(models.Model):
     name = models.CharField(max_length=100, verbose_name="Бухын сүргийн нэр")
     # Нэг сүрэгт олон бух байж болно, нэг бух олон сүрэгт орж болно
@@ -130,7 +181,7 @@ class Breed(models.Model):
     
 class Color(models.Model):
     name = models.CharField(max_length=100, verbose_name="Зүсний нэр")
-    description = models.TextField(blank=True)
+    description = models.TextField(blank=True, verbose_name="Тайлбар")
     
     class Meta:
         verbose_name = "Малын зүс"
@@ -146,11 +197,11 @@ class Cow(models.Model):
     ]
     STATE1 = 'хэвийн'
     STATE2 = 'хэвийн биш'
-    STATE3 = 'үхсэн'
+    STATE3 = 'гарсан'
     STATE_IN_CHOICES=[
-        (STATE1, 'хэвийн'),
-        (STATE2, 'хэвийн биш'),
-        (STATE3, 'үхсэн'),
+        (STATE1, 'Хэвийн'),
+        (STATE2, 'Хэвийн биш'),
+        (STATE3, 'Гарсан'),
     ]
 
     chip = models.CharField(max_length=20, null=True, blank=True, verbose_name="Чип")
@@ -195,9 +246,10 @@ class Cow(models.Model):
         ('AI', 'Зохиомол'),
     ]
     breeding_method = models.CharField(
-        max_length=3, 
-        choices=BREEDING_METHODS, 
-        default='NAT'
+        max_length=3,
+        choices=BREEDING_METHODS,
+        default='NAT',
+        verbose_name="Хээлтүүлгийн арга"
     )
 
     class Meta:
@@ -317,19 +369,17 @@ class IDHistory(models.Model):
 
 class Insemination(models.Model):
     TYPE_CHOICES = [('natural', 'Байгалийн'), ('ai', 'Зохиомол')]
-    cow = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='inseminations', limit_choices_to={'gender': 'эм'})
-    insemination_type = models.CharField(max_length=10, choices=TYPE_CHOICES)
+    cow = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='inseminations', limit_choices_to={'gender': 'эм'}, verbose_name="Үнээ")
+    insemination_type = models.CharField(max_length=10, choices=TYPE_CHOICES, verbose_name="Хээлтүүлгийн төрөл")
     date = models.DateField(verbose_name="Хээлтүүлсэн огноо")
-    
-    # Байгалийн хээлтүүлэгт ашиглах сүрэг
-    sire_group = models.ForeignKey('SireGroup', on_delete=models.SET_NULL, null=True, blank=True)
-    
-    semen_code = models.CharField(max_length=100, blank=True, null=True, verbose_name="Үрийн код/бухын чип")
-    source_company = models.CharField(max_length=100, blank=True, null=True)
+    sire_group = models.ForeignKey('SireGroup', on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Бухын сүрэг")
+    semen_code = models.CharField(max_length=100, blank=True, null=True, verbose_name="Үрийн код / бухын чип")
+    source_company = models.CharField(max_length=100, blank=True, null=True, verbose_name="Компани")
     result = models.CharField(
-        max_length=20, 
+        max_length=20,
         choices=[('Хүлээгдэж буй', 'Хүлээгдэж буй'), ('Эерэг', 'Эерэг'), ('Сөрөг', 'Сөрөг')],
-        default='Хүлээгдэж буй'
+        default='Хүлээгдэж буй',
+        verbose_name="Үр дүн"
     )
     class Meta:
         verbose_name = "Хээлтүүлэг"
@@ -370,8 +420,10 @@ class VaccinationRecord(models.Model):
     Вакцины бүртгэл — HealthRecord-оос тусдаа хүснэгт.
     Вакцин нь өвчлөл биш тул status талбар шаардлагагүй.
     """
-    cattle        = models.ForeignKey('Cow', on_delete=models.CASCADE,
-                                      related_name='vaccinations', verbose_name="Мал")
+    cattle        = models.ForeignKey('Cow', on_delete=models.CASCADE, null=True, blank=True,
+                                      related_name='vaccinations', verbose_name="Үхэр")
+    other_animal  = models.ForeignKey(OtherAnimal, on_delete=models.CASCADE, null=True, blank=True,
+                                      related_name='vaccinations', verbose_name="Бусад мал")
     vaccine       = models.ForeignKey(Vaccine, on_delete=models.PROTECT,
                                       verbose_name="Вакцин")
     vaccinated_date = models.DateField(default=timezone.now, verbose_name="Вакцин хийсэн огноо")
@@ -387,7 +439,7 @@ class VaccinationRecord(models.Model):
         ordering = ['-vaccinated_date']
 
     def __str__(self):
-        return f"{self.cattle.chip} — {self.vaccine.name} ({self.vaccinated_date})"
+        return f"{self.cattle.chip if self.cattle else self.other_animal} — {self.vaccine.name} ({self.vaccinated_date})"
     
 class Parasite(models.Model):
     name = models.CharField(max_length=200, verbose_name="Туулганы нэр")
@@ -400,8 +452,10 @@ class Parasite(models.Model):
         return self.name
     
 class ParasiteRecord(models.Model):
-    cattle = models.ForeignKey('Cow', on_delete=models.CASCADE,
-                                      related_name='parasitetreats', verbose_name="Мал")
+    cattle       = models.ForeignKey('Cow', on_delete=models.CASCADE, null=True, blank=True,
+                                     related_name='parasitetreats', verbose_name="Үхэр")
+    other_animal = models.ForeignKey(OtherAnimal, on_delete=models.CASCADE, null=True, blank=True,
+                                     related_name='parasitetreats', verbose_name="Бусад мал")
     drug_name = models.ForeignKey(Parasite, on_delete=models.PROTECT,
                                       verbose_name="Туулга")
     treated_date = models.DateField(default=timezone.now, verbose_name="Туулга хийсэн огноо")
@@ -418,7 +472,7 @@ class ParasiteRecord(models.Model):
         ordering = ['-treated_date']
 
     def __str__(self):
-        return f"{self.cattle.chip} — {self.drug_name.name} ({self.treated_date})"
+        return f"{self.cattle.chip if self.cattle else self.other_animal} — {self.drug_name.name} ({self.treated_date})"
 
 class HealthRecord(models.Model):
     """
@@ -433,11 +487,14 @@ class HealthRecord(models.Model):
         ('quarantine', 'Тусгаарласан'),
     ]
 
-    cattle = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='health_history')
-    diagnosis = models.ForeignKey(Diagnosis, on_delete=models.PROTECT, null=True, blank=True,verbose_name="Онош")
+    cattle       = models.ForeignKey('Cow', on_delete=models.CASCADE, null=True, blank=True,
+                                     related_name='health_history', verbose_name="Үхэр")
+    other_animal = models.ForeignKey(OtherAnimal, on_delete=models.CASCADE, null=True, blank=True,
+                                     related_name='health_records', verbose_name="Бусад мал")
+    diagnosis = models.ForeignKey(Diagnosis, on_delete=models.PROTECT, null=True, blank=True, verbose_name="Онош")
     symptoms = models.TextField(verbose_name="Шинж тэмдэг", blank=True)
     treatment = models.TextField(verbose_name="Хийгдэж буй эмчилгээ", blank=True)
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='treating')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='treating', verbose_name="Төлөв")
     vet_notes = models.TextField(verbose_name="Эмчийн тэмдэглэл", blank=True)
     discovered_date = models.DateField(default=timezone.now, verbose_name="Илэрсэн огноо")
     recovered_date  = models.DateField(null=True, blank=True, verbose_name="Эдгэрсэн огноо")
@@ -449,14 +506,13 @@ class HealthRecord(models.Model):
         ordering = ['-discovered_date']
 
     def __str__(self):
-        return f"{self.cattle.chip} - {self.diagnosis} ({self.get_status_display()})"
+        animal = str(self.cattle.chip if self.cattle else self.other_animal)
+        return f"{animal} - {self.diagnosis} ({self.get_status_display()})"
 
 def get_upload_path(instance, filename):
-    # instance нь HealthRecordImage-ийн объект байна
-    cow_id = instance.record.cattle.id
-    record_id = instance.record.id
-    # Зам: health_records/cow_12/record_45/image_name.jpg
-    return os.path.join('health_records', f'cow_{cow_id}', f'record_{record_id}', filename) 
+    r = instance.record
+    prefix = f'cow_{r.cattle.id}' if r.cattle else f'other_{r.other_animal.id}'
+    return os.path.join('health_records', prefix, f'record_{r.id}', filename)
 
 class HealthRecordImage(models.Model):
     record = models.ForeignKey(HealthRecord, related_name='health_images', on_delete=models.CASCADE)
@@ -490,10 +546,10 @@ class HerdMovement(models.Model):
 
 class LivestockExit(models.Model):
     EXIT_TYPES = [
-        ('DEATH', 'Хорогдол (Үхсэн)'),
+        ('DEATH',     'Хорогдол (Үхсэн)'),
         ('SLAUGHTER', 'Нядалгаа (Махны үйлдвэр)'),
-        ('SALE', 'Борлуулалт'),
-        ('LOST', 'Гээгдсэн/Алга болсон'),
+        ('SALE',      'Борлуулалт'),
+        ('LOST',      'Гээгдсэн'),
     ]
 
     cow = models.OneToOneField('Cow', on_delete=models.CASCADE, related_name='exit_record')
@@ -515,8 +571,7 @@ class LivestockExit(models.Model):
         verbose_name_plural = "Малын хорогдлын актууд"
 
     def save(self, *args, **kwargs):
-        # Акт үүсмэгц тухайн малыг идэвхгүй болгоно
-        self.cow.state = 'үхсэн'
+        self.cow.state = 'гарсан'
         self.cow.save()
         super().save(*args, **kwargs)    
 
@@ -577,6 +632,8 @@ def handle_cow_status_on_health_record(sender, instance, **kwargs):
     Үхлийг энд бүртгэхгүй — LivestockExit дээр хийгдэнэ.
     """
     cow_obj = instance.cattle
+    if cow_obj is None:
+        return  # other_animal-ийн бүртгэл — Cow.state өөрчлөхгүй
 
     if instance.status == 'recovered':
         # Өөр идэвхтэй өвчин байгаа эсэхийг шалгана
@@ -585,12 +642,12 @@ def handle_cow_status_on_health_record(sender, instance, **kwargs):
             status__in=['sick', 'treating', 'quarantine']
         ).exclude(id=instance.id).exists()
         
-        if not active_illness and cow_obj.state != 'хэвийн':
+        if not active_illness and cow_obj.state != 'гарсан':
             cow_obj.state = 'хэвийн'
-            cow_obj.save()       
-            
+            cow_obj.save()
+
     elif instance.status in ['sick', 'treating', 'quarantine']:
-        if cow_obj.state not in ['хэвийн биш', 'үхсэн']:
+        if cow_obj.state not in ['хэвийн биш', 'гарсан']:
             cow_obj.state = 'хэвийн биш'
             cow_obj.save()
 

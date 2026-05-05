@@ -1,0 +1,458 @@
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+{% extends 'base.html' %}{% load widget_tweaks %}
+{% block breadcrumb %}
+    <li aria-current="page">
+        <div class="flex items-center">
+            <svg class="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
+            </svg>
+            <span class="ml-1 text-sm font-bold text-gray-500 md:ml-2">Бусад малын эмчийн бүртгэл</span>
+        </div>
+    </li>
+{% endblock %}
+{% block content %}
+    <div class="text-center mb-8">
+        <h2 class="text-3xl font-extrabold text-gray-900">Бусад малын эмнэлгийн бүртгэл 🐑</h2>
+        <p class="mt-2 text-sm text-gray-600">Хонь, ямаа, морины эмчилгээ, вакцин, туулганы мэдээллийг энд бүртгэнэ.</p>
+    </div>
+
+    {% if messages %}
+    <div class="max-w-6xl mx-auto mb-4 space-y-2">
+        {% for msg in messages %}
+        <div class="px-4 py-2 rounded-lg text-sm font-semibold {% if msg.tags == 'success' %}bg-green-100 text-green-700{% else %}bg-red-100 text-red-700{% endif %}">
+            {{ msg }}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="max-w-6xl mx-auto mb-6 bg-white p-5 rounded-xl shadow-md">
+        <h3 class="text-base font-bold mb-3">🔍 Мал шүүж сонгох</h3>
+        <form method="get" class="flex flex-wrap gap-3 items-end">
+            <div>
+                <label class="block text-xs text-gray-500 mb-1">Малын төрөл:</label>
+                <select name="species" class="p-1.5 rounded-lg border border-gray-300 text-sm">
+                    <option value="">— Бүгд —</option>
+                    {% for val, label in SPECIES_CHOICES %}
+                    <option value="{{ val }}" {% if species_filter == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs text-gray-500 mb-1">Суурь:</label>
+                <select name="herd" class="p-1.5 rounded-lg border border-gray-300 text-sm">
+                    <option value="">— Бүгд —</option>
+                    {% for h in herds %}
+                    <option value="{{ h.id }}" {% if herd_filter == h.id|stringformat:"s" %}selected{% endif %}>{{ h.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-1.5 rounded-lg">Шүүх</button>
+            <a href="?" class="text-xs text-blue-500 hover:underline self-end mb-1">Цэвэрлэх</a>
+        </form>
+    </div>
+
+    <div class="max-w-6xl mx-auto flex flex-col lg:flex-row gap-6">
+
+        <!-- Animal list -->
+        <div class="lg:w-3/5">
+            <form method="post" id="main-vet-form">
+                {% csrf_token %}
+                <div class="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden">
+                    <div class="overflow-x-auto overflow-y-auto" style="max-height: 700px;">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-100 sticky top-0 z-10">
+                                <tr>
+                                    <th class="px-4 py-2 text-left">
+                                        <input type="checkbox" id="selectAll" class="w-4 h-4 text-blue-600 rounded cursor-pointer">
+                                    </th>
+                                    <th class="px-3 py-2 text-left text-xs font-bold uppercase">Төрөл / Дугаар</th>
+                                    <th class="px-3 py-2 text-left text-xs font-bold uppercase">Суурь</th>
+                                    <th class="px-3 py-2 text-left text-xs font-bold uppercase">Үүлдэр / Зүс</th>
+                                    <th class="px-3 py-2 text-left text-xs font-bold uppercase">Хүйс / Жил / Төлөв</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200">
+                                {% for animal in animals %}
+                                <tr class="animal-row hover:bg-gray-50">
+                                    <td class="px-4 py-3">
+                                        <input type="checkbox" name="checkbox" value="{{ animal.id }}"
+                                            class="animal-checkbox w-4 h-4 text-blue-600 rounded cursor-pointer"
+                                            data-tag="{{ animal.tag_no|lower }}">
+                                    </td>
+                                    <td class="px-3 py-3 font-bold text-sm">
+                                        {{ animal.get_species_display }}<br>
+                                        <span class="text-xs font-mono font-normal text-gray-600">{{ animal.tag_no }}</span>
+                                    </td>
+                                    <td class="px-3 py-3 text-sm text-gray-600">{{ animal.herd.name|default:"—" }}</td>
+                                    <td class="px-3 py-3 text-sm text-gray-600">
+                                        {{ animal.breed.name|default:"—" }}<br>
+                                        <span class="text-xs text-gray-400">{{ animal.color.name|default:"" }}</span>
+                                    </td>
+                                    <td class="px-3 py-3 text-sm">
+                                        {{ animal.get_gender_display }} / {{ animal.birth_year|default:"—" }}<br>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {% if animal.state == 'хэвийн' %}bg-green-100 text-green-700{% else %}bg-red-100 text-red-700{% endif %}">
+                                            {{ animal.state|upper }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="4" class="px-4 py-10 text-center text-gray-400">Мал олдсонгүй.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="p-4 bg-gray-50 border-t flex justify-between items-center">
+                        <span class="text-sm text-gray-600">Нийт {{ animals.paginator.count }} мал</span>
+                        <div class="flex space-x-2">
+                            {% if animals.has_previous %}
+                                <a href="?page={{ animals.previous_page_number }}&species={{ species_filter }}&herd={{ herd_filter }}" class="px-3 py-1 bg-white border rounded hover:bg-gray-100 text-sm">Өмнөх</a>
+                            {% endif %}
+                            <span class="px-3 py-1 font-bold text-blue-600">{{ animals.number }}</span>
+                            {% if animals.has_next %}
+                                <a href="?page={{ animals.next_page_number }}&species={{ species_filter }}&herd={{ herd_filter }}" class="px-3 py-1 bg-white border rounded hover:bg-gray-100 text-sm">Дараах</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- Sidebar panel -->
+        <div class="lg:w-2/5">
+            <div class="sticky top-6">
+                <div class="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden">
+                    <!-- Tabs -->
+                    <div class="flex border-b border-gray-200 bg-gray-50">
+                        <button type="button" onclick="showSidePanel('illness')" id="btn-illness-panel"
+                            class="side-tab flex-1 py-2.5 text-xs font-bold border-b-2 border-blue-600 text-blue-700 bg-white flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-stethoscope"></i> Өвчлөл
+                        </button>
+                        <button type="button" onclick="showSidePanel('vaccine')" id="btn-vaccine-panel"
+                            class="side-tab flex-1 py-2.5 text-xs font-bold border-b-2 border-transparent text-gray-500 hover:bg-gray-50 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-syringe text-green-500"></i> Вакцин
+                        </button>
+                        <button type="button" onclick="showSidePanel('parasite')" id="btn-parasite-panel"
+                            class="side-tab flex-1 py-2.5 text-xs font-bold border-b-2 border-transparent text-gray-500 hover:bg-gray-50 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-bug text-amber-500"></i> Паразит
+                        </button>
+                    </div>
+
+                    <div class="p-5 overflow-y-auto" style="max-height: 680px;">
+                        <div id="selected-badge" class="mb-4 bg-blue-50 text-blue-700 px-3 py-2 rounded-lg text-sm font-bold text-center">
+                            Мал сонгогдоогүй байна
+                        </div>
+
+                        <!-- Өвчлөл -->
+                        <div id="illness-panel">
+                            <input type="hidden" name="form_type" value="illness" form="main-vet-form">
+                            <div class="space-y-3">
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-600 mb-1">Үйлдэл</label>
+                                    {% render_field form.action_type form="main-vet-form" class="w-full rounded-lg border-gray-300 text-sm p-2" %}
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-600 mb-1">Онош / Шалтгаан</label>
+                                    {% render_field form.diagnosis form="main-vet-form" class="w-full rounded-lg border-gray-300 text-sm p-2" %}
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-600 mb-1">Шинж тэмдэг</label>
+                                    {% render_field form.symptoms form="main-vet-form" rows="2" class="w-full rounded-lg border-gray-300 text-sm p-2" %}
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-600 mb-1">Эмчилгээ</label>
+                                    {% render_field form.treatment form="main-vet-form" rows="2" class="w-full rounded-lg border-gray-300 text-sm p-2" %}
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-600 mb-1">Огноо</label>
+                                    <input type="date" name="discovered_date" form="main-vet-form" required value="{% now 'Y-m-d' %}"
+                                        class="w-full rounded-lg border border-gray-300 text-sm p-2">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-600 mb-1">Дахин үзлэгийн огноо <span class="text-gray-400 font-normal">(заавал биш)</span></label>
+                                    <input type="date" name="follow_up_date" form="main-vet-form"
+                                        class="w-full rounded-lg border border-gray-300 text-sm p-2">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-600 mb-1">Эмчийн тэмдэглэл</label>
+                                    {% render_field form.vet_notes form="main-vet-form" rows="2" class="w-full rounded-lg border-gray-300 text-sm p-2" %}
+                                </div>
+                                <button type="submit" id="submit-btn" form="main-vet-form" disabled
+                                    class="w-full mt-1 bg-blue-600 text-white font-black py-3 rounded-xl opacity-50 cursor-not-allowed transition-all text-sm">
+                                    💾 МАЛ СОНГОНО УУ
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Вакцин -->
+                        <div id="vaccine-panel" class="hidden">
+                            <form method="post" id="vaccine-form">
+                                {% csrf_token %}
+                                <input type="hidden" name="form_type" value="vaccine">
+                                <div class="space-y-3">
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 mb-1">Вакцин</label>
+                                        {% render_field vacc_form.vaccine class="w-full rounded-lg border-gray-300 text-sm p-2" %}
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 mb-1">Хийсэн огноо</label>
+                                        {% render_field vacc_form.vaccinated_date class="w-full rounded-lg border-gray-300 text-sm p-2" %}
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 mb-1">Тун</label>
+                                        {% render_field vacc_form.dose class="w-full rounded-lg border-gray-300 text-sm p-2" %}
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 mb-1">Эмчийн тэмдэглэл</label>
+                                        {% render_field vacc_form.vet_notes rows="2" class="w-full rounded-lg border-gray-300 text-sm p-2" %}
+                                    </div>
+                                    <button type="submit" id="submit-vaccine-btn" disabled
+                                        class="w-full mt-1 bg-green-600 text-white font-black py-3 rounded-xl opacity-50 cursor-not-allowed transition-all text-sm">
+                                        💉 МАЛ СОНГОНО УУ
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- Паразит -->
+                        <div id="parasite-panel" class="hidden">
+                            <form method="post" id="parasite-form">
+                                {% csrf_token %}
+                                <input type="hidden" name="form_type" value="parasite">
+                                <div class="space-y-3">
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 mb-1">Эмний нэр</label>
+                                        {% render_field parasite_form.drug_name class="w-full rounded-lg border-gray-300 text-sm p-2" %}
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 mb-1">Тун</label>
+                                        {% render_field parasite_form.dose class="w-full rounded-lg border-gray-300 text-sm p-2" %}
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 mb-1">Хийсэн огноо</label>
+                                        {% render_field parasite_form.treated_date class="w-full rounded-lg border-gray-300 text-sm p-2" %}
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 mb-1">Давтан хийх огноо</label>
+                                        {% render_field parasite_form.next_due_date class="w-full rounded-lg border-gray-300 text-sm p-2" %}
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-600 mb-1">Эмчийн тэмдэглэл</label>
+                                        {% render_field parasite_form.vet_notes rows="2" class="w-full rounded-lg border-gray-300 text-sm p-2" %}
+                                    </div>
+                                    <button type="submit" id="submit-parasite-btn" disabled
+                                        class="w-full mt-1 bg-amber-500 text-white font-black py-3 rounded-xl opacity-50 cursor-not-allowed transition-all text-sm">
+                                        🐛 МАЛ СОНГОНО УУ
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Records section -->
+    <div class="max-w-6xl mx-auto mt-10 mb-20">
+        <div class="bg-white rounded-2xl shadow-xl border border-gray-200 overflow-hidden">
+            <div class="flex border-b border-gray-200 bg-gray-50">
+                <button onclick="switchTab('tab-illness')" id="btn-tab-illness"
+                    class="tab-btn px-6 py-3 text-sm font-bold border-b-2 border-blue-600 text-blue-700 bg-white flex items-center gap-2">
+                    <i class="fa-solid fa-stethoscope text-blue-400"></i> Өвчлөлийн бүртгэл
+                </button>
+                <button onclick="switchTab('tab-vacc')" id="btn-tab-vacc"
+                    class="tab-btn px-6 py-3 text-sm font-bold border-b-2 border-transparent text-gray-500 hover:text-gray-700 flex items-center gap-2">
+                    <i class="fa-solid fa-syringe text-green-500"></i> Вакцины бүртгэл
+                </button>
+                <button onclick="switchTab('tab-parasite')" id="btn-tab-parasite"
+                    class="tab-btn px-6 py-3 text-sm font-bold border-b-2 border-transparent text-gray-500 hover:text-gray-700 flex items-center gap-2">
+                    <i class="fa-solid fa-bug text-amber-500"></i> Туулганы бүртгэл
+                </button>
+            </div>
+
+            <!-- Date filter -->
+            <form method="get" class="px-6 py-3 bg-gray-50 flex gap-3 items-end border-b">
+                <div>
+                    <label class="block text-xs text-gray-500 mb-1">Эхлэх огноо:</label>
+                    <input type="date" name="start_date" value="{{ start_date }}" class="text-sm border border-gray-300 rounded-lg p-1.5">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-500 mb-1">Дуусах огноо:</label>
+                    <input type="date" name="end_date" value="{{ end_date }}" class="text-sm border border-gray-300 rounded-lg p-1.5">
+                </div>
+                <input type="hidden" name="species" value="{{ species_filter }}">
+                <input type="hidden" name="herd" value="{{ herd_filter }}">
+                <button type="submit" class="bg-blue-600 text-white text-sm px-3 py-1.5 rounded-lg">Хайх</button>
+            </form>
+
+            <!-- Tab 1: Өвчлөл -->
+            <div id="tab-illness" class="tab-content p-6">
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+                        <tr>
+                            <th class="px-3 py-2 text-left">Мал</th>
+                            <th class="px-3 py-2 text-left">Суурь</th>
+                            <th class="px-3 py-2 text-left">Онош</th>
+                            <th class="px-3 py-2 text-left">Огноо</th>
+                            <th class="px-3 py-2 text-left">Төлөв</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for r in illness_records %}
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-3 py-2 font-bold">{{ r.other_animal.get_species_display }} — {{ r.other_animal.tag_no }}</td>
+                            <td class="px-3 py-2 text-gray-600">{{ r.other_animal.herd.name|default:"—" }}</td>
+                            <td class="px-3 py-2">{{ r.diagnosis.name|default:"—" }}</td>
+                            <td class="px-3 py-2 text-gray-500">{{ r.discovered_date|date:"Y.m.d" }}</td>
+                            <td class="px-3 py-2">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold
+                                    {% if r.status == 'sick' %}bg-red-100 text-red-700
+                                    {% elif r.status == 'treating' %}bg-yellow-100 text-yellow-700
+                                    {% elif r.status == 'recovered' %}bg-green-100 text-green-700
+                                    {% else %}bg-gray-100 text-gray-700{% endif %}">
+                                    {{ r.status|upper }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="px-4 py-8 text-center text-gray-400">Бүртгэл олдсонгүй.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Tab 2: Вакцин -->
+            <div id="tab-vacc" class="tab-content hidden p-6">
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+                        <tr>
+                            <th class="px-3 py-2 text-left">Мал</th>
+                            <th class="px-3 py-2 text-left">Суурь</th>
+                            <th class="px-3 py-2 text-left">Вакцин</th>
+                            <th class="px-3 py-2 text-left">Тун</th>
+                            <th class="px-3 py-2 text-left">Огноо</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for r in vaccinated_records %}
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-3 py-2 font-bold">{{ r.other_animal.get_species_display }} — {{ r.other_animal.tag_no }}</td>
+                            <td class="px-3 py-2 text-gray-600">{{ r.other_animal.herd.name|default:"—" }}</td>
+                            <td class="px-3 py-2">{{ r.vaccine.name|default:"—" }}</td>
+                            <td class="px-3 py-2 text-gray-600">{{ r.dose|default:"—" }}</td>
+                            <td class="px-3 py-2 text-gray-500">{{ r.vaccinated_date|date:"Y.m.d" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="px-4 py-8 text-center text-gray-400">Бүртгэл олдсонгүй.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Tab 3: Паразит -->
+            <div id="tab-parasite" class="tab-content hidden p-6">
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+                        <tr>
+                            <th class="px-3 py-2 text-left">Мал</th>
+                            <th class="px-3 py-2 text-left">Суурь</th>
+                            <th class="px-3 py-2 text-left">Эм</th>
+                            <th class="px-3 py-2 text-left">Хийсэн</th>
+                            <th class="px-3 py-2 text-left">Давтах</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for r in parasite_records %}
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-3 py-2 font-bold">{{ r.other_animal.get_species_display }} — {{ r.other_animal.tag_no }}</td>
+                            <td class="px-3 py-2 text-gray-600">{{ r.other_animal.herd.name|default:"—" }}</td>
+                            <td class="px-3 py-2">{{ r.drug_name.name|default:"—" }}</td>
+                            <td class="px-3 py-2 text-gray-500">{{ r.treated_date|date:"Y.m.d" }}</td>
+                            <td class="px-3 py-2 text-gray-500">{{ r.next_due_date|date:"Y.m.d"|default:"—" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="px-4 py-8 text-center text-gray-400">Бүртгэл олдсонгүй.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+<script>
+// Checkbox select-all + count
+const selectAll = document.getElementById('selectAll');
+selectAll.addEventListener('change', () => {
+    document.querySelectorAll('.animal-checkbox').forEach(cb => cb.checked = selectAll.checked);
+    updateSelected();
+});
+document.addEventListener('change', e => {
+    if (e.target.classList.contains('animal-checkbox')) updateSelected();
+});
+
+function updateSelected() {
+    const checked = document.querySelectorAll('.animal-checkbox:checked');
+    const cnt = checked.length;
+    const badge = document.getElementById('selected-badge');
+    badge.textContent = cnt > 0 ? `Сонгосон: ${cnt} мал` : 'Мал сонгогдоогүй байна';
+
+    // Sync selected IDs into all forms
+    ['main-vet-form', 'vaccine-form', 'parasite-form'].forEach(fid => {
+        const form = document.getElementById(fid);
+        if (!form) return;
+        form.querySelectorAll('input[name="selected_ids"]').forEach(el => el.remove());
+        checked.forEach(cb => {
+            const inp = document.createElement('input');
+            inp.type = 'hidden';
+            inp.name = 'selected_ids';
+            inp.value = cb.value;
+            form.appendChild(inp);
+        });
+    });
+
+    // Enable/disable submit buttons
+    const dis = cnt === 0;
+    ['submit-btn','submit-vaccine-btn','submit-parasite-btn'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.disabled = dis;
+        btn.classList.toggle('opacity-50', dis);
+        btn.classList.toggle('cursor-not-allowed', dis);
+        if (!dis) {
+            const labels = {'submit-btn':'💾 Хадгалах','submit-vaccine-btn':'💉 Вакцин бүртгэх','submit-parasite-btn':'🐛 Туулга бүртгэх'};
+            btn.textContent = labels[id];
+        }
+    });
+}
+
+// Side panel tabs
+function showSidePanel(panel) {
+    ['illness','vaccine','parasite'].forEach(p => {
+        document.getElementById(p + '-panel').classList.toggle('hidden', p !== panel);
+        const btn = document.getElementById('btn-' + p + '-panel');
+        btn.classList.toggle('border-blue-600', p === panel);
+        btn.classList.toggle('text-blue-700', p === panel);
+        btn.classList.toggle('bg-white', p === panel);
+        btn.classList.toggle('border-transparent', p !== panel);
+        btn.classList.toggle('text-gray-500', p !== panel);
+    });
+}
+
+// Record tabs
+function switchTab(id) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('border-blue-600','text-blue-700','bg-white');
+        btn.classList.add('border-transparent','text-gray-500');
+    });
+    document.getElementById(id).classList.remove('hidden');
+    const btn = document.getElementById('btn-' + id);
+    btn.classList.add('border-blue-600','text-blue-700','bg-white');
+    btn.classList.remove('border-transparent','text-gray-500');
+}
+</script>
+{% endblock %}

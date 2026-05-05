@@ -97,3 +97,93 @@ msgstr "Үгүй, буцах"
 
 msgid "%(model_name)s matching query does not exist."
 msgstr "%(model_name)s: тохирох бичлэг олдсонгүй."
+
+msgid "By %(filter_title)s"
+msgstr "%(filter_title)s-р шүүх"
+
+msgid "All"
+msgstr "Бүгд"
+
+msgid "Any date"
+msgstr "Аль ч огноо"
+
+msgid "Today"
+msgstr "Өнөөдөр"
+
+msgid "Past 7 days"
+msgstr "Сүүлийн 7 хоног"
+
+msgid "This month"
+msgstr "Энэ сар"
+
+msgid "This year"
+msgstr "Энэ жил"
+
+msgid "Date"
+msgstr "Огноо"
+
+msgid "Save"
+msgstr "Хадгалах"
+
+msgid "Save and add another"
+msgstr "Хадгалаад шинэ нэмэх"
+
+msgid "Save and continue editing"
+msgstr "Хадгалаад засварлах"
+
+msgid "Add %(name)s"
+msgstr "%(name)s нэмэх"
+
+msgid "Change %(name)s"
+msgstr "%(name)s засах"
+
+msgid "Search"
+msgstr "Хайх"
+
+msgid "Go"
+msgstr "Хайх"
+
+msgid "History"
+msgstr "Түүх"
+
+msgid "View on site"
+msgstr "Сайт дээр харах"
+
+msgid "Please correct the error below."
+msgstr "Доорх алдааг засна уу."
+
+msgid "Please correct the errors below."
+msgstr "Доорх алдаануудыг засна уу."
+
+msgid "Add another %(verbose_name)s"
+msgstr "Өөр %(verbose_name)s нэмэх"
+
+msgid "Remove"
+msgstr "Хасах"
+
+msgid "Home"
+msgstr "Нүүр"
+
+msgid "Change"
+msgstr "Засах"
+
+msgid "Add"
+msgstr "Нэмэх"
+
+msgid "Yes"
+msgstr "Тийм"
+
+msgid "No"
+msgstr "Үгүй"
+
+msgid "Unknown"
+msgstr "Тодорхойгүй"
+
+msgid "None"
+msgstr "Байхгүй"
+
+msgid "Select a %(verbose_name)s"
+msgstr "%(verbose_name)s сонгох"
+
+msgid "Are you sure?"
+msgstr "Итгэлтэй байна уу?"

@@ -1,0 +1,543 @@
+{% extends 'base.html' %}
+{% block breadcrumb %}
+<li aria-current="page">
+    <div class="flex items-center">
+        <svg class="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
+        </svg>
+        <span class="ml-1 text-sm font-bold text-gray-500 md:ml-2">Төллөлтийн хуанли</span>
+    </div>
+</li>
+{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between max-w-5xl mx-auto mb-4">
+    <div>
+        <h2 class="text-2xl font-extrabold text-gray-900">🐄 Төллөлтийн хуанли</h2>
+        <p class="text-sm text-gray-500 mt-0.5">Хээлтэй үнээнүүдийн төллөх хугацаа (285 хоног)</p>
+    </div>
+    <button onclick="toggleColorSettings()"
+        class="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg bg-purple-50 border border-purple-200 text-purple-700 hover:bg-purple-100 transition-colors">
+        🎨 Өнгөний тохиргоо
+    </button>
+</div>
+
+<!-- Өнгөний тохиргоо панел -->
+<div id="color-settings-panel" class="hidden max-w-5xl mx-auto mb-6 bg-white rounded-xl shadow border border-purple-100 overflow-hidden">
+    <div class="px-5 py-3 bg-purple-50 border-b border-purple-100 flex items-center justify-between">
+        <span class="font-bold text-purple-800 text-sm">🎨 Суурийн жирэмсний өнгөний дүрэм</span>
+        <button onclick="toggleColorSettings()" class="text-purple-400 hover:text-purple-700 text-xl leading-none">&times;</button>
+    </div>
+    <div class="p-5">
+
+        <!-- Одоогийн дүрмүүд — суурь бүрээр бүлэглэсэн -->
+        <div id="rules-by-herd" class="space-y-3 mb-5">
+        {% regroup herd_color_rules by herd.name as herd_groups %}
+        {% for group in herd_groups %}
+        <div class="border border-gray-100 rounded-xl overflow-hidden" data-herd-block="{{ group.list.0.herd.pk }}">
+            <div class="px-4 py-2 bg-gray-50 border-b border-gray-100 flex items-center justify-between">
+                <span class="font-bold text-gray-700 text-sm">{{ group.grouper }}</span>
+                <span class="text-xs text-gray-400 herd-count">{{ group.list|length }} дүрэм</span>
+            </div>
+            <div class="flex flex-wrap gap-2 p-3 herd-badges">
+                {% for rule in group.list %}
+                <div data-rule-id="{{ rule.pk }}"
+                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-white text-xs font-bold shadow-sm"
+                     style="background:{{ rule.color }}">
+                    <span>{{ rule.month_from }}–{{ rule.month_to }} сар{% if rule.label %}: {{ rule.label }}{% endif %}</span>
+                    <button onclick="deleteColorRule({{ rule.pk }}, this)"
+                        class="ml-1 opacity-70 hover:opacity-100 text-base leading-none font-black">&times;</button>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% empty %}
+        <div id="no-rules-msg" class="text-center text-gray-400 text-sm py-4">Дүрэм байхгүй байна</div>
+        {% endfor %}
+        </div>
+
+        <!-- Шинэ дүрэм нэмэх -->
+        <div class="border-t border-gray-100 pt-4">
+            <p class="text-xs font-bold text-gray-600 mb-3">Шинэ дүрэм нэмэх</p>
+            <div class="grid grid-cols-1 gap-3">
+                <!-- Мөр 1: суурь + сар -->
+                <div class="flex flex-wrap gap-3 items-end">
+                    <div>
+                        <label class="text-xs text-gray-500">Суурь</label>
+                        <select id="cr-herd" onchange="onHerdChange()"
+                            class="block border border-gray-300 rounded-lg text-sm px-2 py-1.5 mt-0.5">
+                            <option value="">— сонгох —</option>
+                            {% for h in all_herds %}
+                            <option value="{{ h.pk }}" data-name="{{ h.name }}">{{ h.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-xs text-gray-500">Сараас (≥)</label>
+                        <input type="number" id="cr-from" min="0" max="20" placeholder="0" oninput="checkOverlap()"
+                            class="block border border-gray-300 rounded-lg text-sm px-2 py-1.5 mt-0.5 w-20">
+                    </div>
+                    <div>
+                        <label class="text-xs text-gray-500">Хүртэл (&lt;)</label>
+                        <input type="number" id="cr-to" min="1" max="20" placeholder="10" oninput="checkOverlap()"
+                            class="block border border-gray-300 rounded-lg text-sm px-2 py-1.5 mt-0.5 w-20">
+                    </div>
+                    <div>
+                        <label class="text-xs text-gray-500">Нэр (заавал биш)</label>
+                        <input type="text" id="cr-label" placeholder="Жишээ: Эрт жирэмсэн"
+                            class="block border border-gray-300 rounded-lg text-sm px-2 py-1.5 mt-0.5 w-44">
+                    </div>
+                </div>
+
+                <!-- Мөр 2: 12 өнгийн сонголт -->
+                <div>
+                    <label class="text-xs text-gray-500 block mb-1.5">Өнгө сонгох</label>
+                    <div class="flex flex-wrap gap-2" id="color-swatches">
+                        <!-- JS-ээр render хийнэ -->
+                    </div>
+                    <input type="hidden" id="cr-color" value="">
+                </div>
+
+                <!-- Overlap анхааруулга -->
+                <div id="overlap-warning" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
+
+                <div class="flex items-center gap-3">
+                    <button onclick="saveColorRule()"
+                        class="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-lg text-sm transition-colors">
+                        Нэмэх
+                    </button>
+                    <span id="cr-msg" class="text-xs hidden"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Статистикийн карт -->
+<div class="max-w-5xl mx-auto grid grid-cols-3 gap-4 mb-6">
+    <div class="bg-white rounded-xl shadow p-4 text-center border-t-4 border-blue-400">
+        <div class="text-3xl font-extrabold text-blue-600">{{ total }}</div>
+        <div class="text-xs text-gray-500 mt-1">Нийт хээлтэй үнээ</div>
+    </div>
+    <div class="bg-white rounded-xl shadow p-4 text-center border-t-4 border-yellow-400">
+        <div class="text-3xl font-extrabold text-yellow-500">{{ near_count }}</div>
+        <div class="text-xs text-gray-500 mt-1">21 хоногийн дотор төллөх</div>
+    </div>
+    <div class="bg-white rounded-xl shadow p-4 text-center border-t-4 border-red-400">
+        <div class="text-3xl font-extrabold text-red-600">{{ overdue_count }}</div>
+        <div class="text-xs text-gray-500 mt-1">Хугацаа хэтэрсэн</div>
+    </div>
+</div>
+
+{% if not entries %}
+<div class="max-w-5xl mx-auto bg-white rounded-xl shadow p-12 text-center text-gray-400">
+    <div class="text-5xl mb-3">🐄</div>
+    <p class="font-semibold">Одоогоор хээлтэй үнээ бүртгэгдээгүй байна.</p>
+    <p class="text-sm mt-1">Хээлтүүлгийн бүртгэлд үр дүн "Эерэг" гэж тэмдэглэсэн үнээнүүд энд харагдана.</p>
+</div>
+{% else %}
+
+<!-- Tab товчлуур -->
+<div class="max-w-5xl mx-auto mb-4 flex gap-2">
+    <button onclick="showView('list')" id="btn-list"
+        class="view-btn px-4 py-2 text-sm font-bold rounded-lg bg-blue-600 text-white">
+        📋 Жагсаалт
+    </button>
+    <button onclick="showView('month')" id="btn-month"
+        class="view-btn px-4 py-2 text-sm font-bold rounded-lg bg-white border text-gray-600 hover:bg-gray-50">
+        📅 Сараар
+    </button>
+</div>
+
+<!-- LIST VIEW -->
+<div id="view-list" class="max-w-5xl mx-auto space-y-2">
+
+    <!-- Хугацаа хэтэрсэн -->
+    {% if overdue_entries %}
+    <div class="bg-red-50 border border-red-200 rounded-xl overflow-hidden">
+        <div class="px-4 py-2 bg-red-100 border-b border-red-200">
+            <span class="text-xs font-bold text-red-700">⚠️ Хугацаа хэтэрсэн</span>
+        </div>
+        {% for e in overdue_entries %}
+        <div class="px-4 py-3 flex items-center gap-4 border-b border-red-100 last:border-0">
+            {% if e.herd_color %}
+            <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 text-white"
+                 style="background:{{ e.herd_color }}" title="{{ e.herd_color_label }}">
+                {{ e.months_pregnant|floatformat:0 }}с
+            </div>
+            {% else %}
+            <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center text-red-600 font-bold text-sm flex-shrink-0">
+                {{ e.months_pregnant|floatformat:0 }}с
+            </div>
+            {% endif %}
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="font-bold text-gray-800">{{ e.cow.birk|default:e.cow.chip|default:"—" }}</span>
+                    <span class="text-xs text-gray-400">{{ e.cow.herd.name|default:"—" }}</span>
+                    {% if e.herd_color_label %}
+                    <span class="px-1.5 py-0.5 rounded text-white text-xs font-bold" style="background:{{ e.herd_color }}">{{ e.herd_color_label }}</span>
+                    {% endif %}
+                    <span class="ml-auto text-xs font-bold text-red-600">{{ e.days_overdue }} хоног хэтэрсэн</span>
+                </div>
+                <div class="w-full bg-red-200 rounded-full h-2">
+                    <div class="h-2 rounded-full" style="width:100%;background:{% if e.herd_color %}{{ e.herd_color }}{% else %}#ef4444{% endif %}"></div>
+                </div>
+                <div class="flex justify-between text-xs text-gray-400 mt-0.5">
+                    <span>Хээлтүүлсэн: {{ e.ins_date|date:"Y.m.d" }}</span>
+                    <span>Төлөвлөсөн: {{ e.expected_date|date:"Y.m.d" }}</span>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Ойрхон (21 хоног) -->
+    {% if near_entries %}
+    <div class="bg-yellow-50 border border-yellow-200 rounded-xl overflow-hidden">
+        <div class="px-4 py-2 bg-yellow-100 border-b border-yellow-200">
+            <span class="text-xs font-bold text-yellow-700">🔔 21 хоногийн дотор</span>
+        </div>
+        {% for e in near_entries %}
+        <div class="px-4 py-3 flex items-center gap-4 border-b border-yellow-100 last:border-0">
+            {% if e.herd_color %}
+            <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 text-white"
+                 style="background:{{ e.herd_color }}" title="{{ e.herd_color_label }}">
+                {{ e.months_pregnant|floatformat:0 }}с
+            </div>
+            {% else %}
+            <div class="w-10 h-10 rounded-full bg-yellow-100 flex items-center justify-center text-yellow-700 font-bold text-sm flex-shrink-0">
+                {{ e.months_pregnant|floatformat:0 }}с
+            </div>
+            {% endif %}
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="font-bold text-gray-800">{{ e.cow.birk|default:e.cow.chip|default:"—" }}</span>
+                    <span class="text-xs text-gray-400">{{ e.cow.herd.name|default:"—" }}</span>
+                    {% if e.herd_color_label %}
+                    <span class="px-1.5 py-0.5 rounded text-white text-xs font-bold" style="background:{{ e.herd_color }}">{{ e.herd_color_label }}</span>
+                    {% endif %}
+                    <span class="ml-auto text-xs font-bold text-yellow-600">{{ e.days_remaining }} хоног үлдсэн</span>
+                </div>
+                <div class="w-full bg-yellow-200 rounded-full h-2">
+                    <div class="h-2 rounded-full transition-all" style="width:{{ e.progress }}%;background:{% if e.herd_color %}{{ e.herd_color }}{% else %}#eab308{% endif %}"></div>
+                </div>
+                <div class="flex justify-between text-xs text-gray-400 mt-0.5">
+                    <span>Хээлтүүлсэн: {{ e.ins_date|date:"Y.m.d" }}</span>
+                    <span>Төлөвлөсөн: {{ e.expected_date|date:"Y.m.d" }}</span>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Бусад -->
+    {% if normal_entries %}
+    <div class="bg-white border border-gray-200 rounded-xl overflow-hidden">
+        <div class="px-4 py-2 bg-gray-50 border-b">
+            <span class="text-xs font-bold text-gray-600">📋 Бүх хээлтэй үнээ</span>
+        </div>
+        {% for e in normal_entries %}
+        <div class="px-4 py-3 border-b border-gray-100 last:border-0 flex items-center gap-4 hover:bg-gray-50">
+            {% if e.herd_color %}
+            <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 text-white"
+                 style="background:{{ e.herd_color }}" title="{{ e.herd_color_label }}">
+                {{ e.months_pregnant|floatformat:0 }}с
+            </div>
+            {% else %}
+            <div class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-bold text-sm flex-shrink-0">
+                {{ e.months_pregnant|floatformat:0 }}с
+            </div>
+            {% endif %}
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="font-bold text-gray-800">{{ e.cow.birk|default:e.cow.chip|default:"—" }}</span>
+                    <span class="text-xs text-gray-400">{{ e.cow.herd.name|default:"—" }}</span>
+                    <span class="text-xs text-gray-400">{{ e.cow.breed.name|default:"" }}</span>
+                    {% if e.herd_color_label %}
+                    <span class="px-1.5 py-0.5 rounded text-white text-xs font-bold" style="background:{{ e.herd_color }}">{{ e.herd_color_label }}</span>
+                    {% endif %}
+                    <span class="ml-auto text-xs text-gray-500">{{ e.days_remaining }} хоног үлдсэн</span>
+                </div>
+                <div class="w-full bg-gray-100 rounded-full h-2">
+                    <div class="h-2 rounded-full transition-all" style="width:{{ e.progress }}%;background:{% if e.herd_color %}{{ e.herd_color }}{% else %}#60a5fa{% endif %}"></div>
+                </div>
+                <div class="flex justify-between text-xs text-gray-400 mt-0.5">
+                    <span>Хээлтүүлсэн: {{ e.ins_date|date:"Y.m.d" }}</span>
+                    <span>Төлөвлөсөн: {{ e.expected_date|date:"Y.m.d" }}</span>
+                </div>
+            </div>
+            <div class="text-right flex-shrink-0">
+                <span class="text-sm font-bold" style="color:{% if e.herd_color %}{{ e.herd_color }}{% else %}#3b82f6{% endif %}">{{ e.progress }}%</span>
+                <div class="text-xs text-gray-400">{{ e.days_pregnant }} хоног</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+</div>
+
+<!-- MONTH VIEW -->
+<div id="view-month" class="max-w-5xl mx-auto space-y-4 hidden">
+    {% for month_key, month_entries in months_sorted %}
+    <div class="bg-white rounded-xl shadow overflow-hidden">
+        <div class="px-5 py-3 bg-gray-800 text-white font-bold flex items-center justify-between">
+            <span>📅 {{ month_entries.0.expected_date|date:"Y оны n-р сар" }}</span>
+            <span class="text-sm text-gray-300">{{ month_entries|length }} үнээ</span>
+        </div>
+        <table class="w-full text-sm">
+            <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+                <tr>
+                    <th class="px-4 py-2 text-left">Үнээ</th>
+                    <th class="px-4 py-2 text-left">Суурь</th>
+                    <th class="px-4 py-2 text-left">Хээлтүүлсэн</th>
+                    <th class="px-4 py-2 text-left">Төллөх огноо</th>
+                    <th class="px-4 py-2 text-left">Хэдэн сартай</th>
+                    <th class="px-4 py-2 text-left">Явц</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for e in month_entries %}
+                <tr class="hover:bg-gray-50 {% if e.overdue %}bg-red-50{% elif e.near %}bg-yellow-50{% endif %}">
+                    <td class="px-4 py-2 font-bold text-gray-800">
+                        {{ e.cow.birk|default:e.cow.chip|default:"—" }}
+                        {% if e.overdue %}<span class="ml-1 text-xs text-red-600 font-bold">⚠️ хэтэрсэн</span>{% endif %}
+                        {% if e.near %}<span class="ml-1 text-xs text-yellow-600 font-bold">🔔 ойрхон</span>{% endif %}
+                    </td>
+                    <td class="px-4 py-2 text-gray-600">
+                        {% if e.herd_color %}
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full inline-block flex-shrink-0" style="background:{{ e.herd_color }}" title="{{ e.herd_color_label }}"></span>
+                            {{ e.cow.herd.name|default:"—" }}
+                        </span>
+                        {% else %}
+                        {{ e.cow.herd.name|default:"—" }}
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-2 text-gray-500">{{ e.ins_date|date:"Y.m.d" }}</td>
+                    <td class="px-4 py-2 font-semibold {% if e.overdue %}text-red-600{% elif e.near %}text-yellow-600{% else %}text-gray-700{% endif %}">
+                        {{ e.expected_date|date:"Y.m.d" }}
+                    </td>
+                    <td class="px-4 py-2 font-bold" style="color:{% if e.herd_color %}{{ e.herd_color }}{% elif e.overdue %}#dc2626{% elif e.near %}#d97706{% else %}#374151{% endif %}">
+                        {{ e.months_pregnant|floatformat:1 }} сар
+                    </td>
+                    <td class="px-4 py-2 w-36">
+                        <div class="flex items-center gap-2">
+                            <div class="flex-1 bg-gray-100 rounded-full h-2">
+                                <div class="h-2 rounded-full" style="width:{{ e.progress }}%;background:{% if e.herd_color %}{{ e.herd_color }}{% elif e.overdue %}#ef4444{% elif e.near %}#eab308{% else %}#60a5fa{% endif %}"></div>
+                            </div>
+                            <span class="text-xs text-gray-500 w-8 text-right">{{ e.progress }}%</span>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endfor %}
+</div>
+
+{% endif %}
+
+<script>
+// ── 12 өнгийн палитр ──
+const PALETTE = [
+    { hex: '#ef4444', name: 'Улаан'    },
+    { hex: '#f97316', name: 'Улбар'    },
+    { hex: '#f59e0b', name: 'Шар'      },
+    { hex: '#84cc16', name: 'Цайвар ногоон' },
+    { hex: '#22c55e', name: 'Ногоон'   },
+    { hex: '#14b8a6', name: 'Бирюза'   },
+    { hex: '#3b82f6', name: 'Цэнхэр'  },
+    { hex: '#6366f1', name: 'Индиго'   },
+    { hex: '#a855f7', name: 'Ягаан'    },
+    { hex: '#ec4899', name: 'Ягаан-улаан' },
+    { hex: '#64748b', name: 'Саарал'   },
+    { hex: '#92400e', name: 'Хүрэн'    },
+];
+
+// Одоогийн дүрмүүдийг JS-д хадгалах (overlap шалгахад хэрэгтэй)
+let currentRules = [
+    {% for rule in herd_color_rules %}
+    { id: {{ rule.pk }}, herd_id: {{ rule.herd.pk }}, month_from: {{ rule.month_from }}, month_to: {{ rule.month_to }}, color: '{{ rule.color }}', label: '{{ rule.label }}' },
+    {% endfor %}
+];
+
+// Өнгийн товчлуурыг дүрслэх
+function renderSwatches() {
+    const herdId   = document.getElementById('cr-herd').value;
+    const usedColors = new Set(currentRules.filter(r => String(r.herd_id) === String(herdId)).map(r => r.color));
+    const container = document.getElementById('color-swatches');
+    const selected  = document.getElementById('cr-color').value;
+
+    container.innerHTML = PALETTE.map(p => {
+        const used = usedColors.has(p.hex);
+        const sel  = selected === p.hex;
+        return `<button type="button" onclick="selectColor('${p.hex}')" title="${p.name}${used ? ' (аль хэдийн ашиглагдсан)' : ''}"
+            class="w-8 h-8 rounded-full border-2 transition-all relative flex-shrink-0
+                   ${sel  ? 'border-gray-900 scale-110 shadow-lg' : 'border-transparent hover:scale-105'}
+                   ${used ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}"
+            style="background:${p.hex}" ${used ? 'disabled' : ''}></button>`;
+    }).join('');
+}
+
+function selectColor(hex) {
+    document.getElementById('cr-color').value = hex;
+    renderSwatches();
+}
+
+function onHerdChange() {
+    document.getElementById('cr-color').value = '';
+    renderSwatches();
+    checkOverlap();
+}
+
+function checkOverlap() {
+    const herdId = document.getElementById('cr-herd').value;
+    const from   = parseInt(document.getElementById('cr-from').value);
+    const to     = parseInt(document.getElementById('cr-to').value);
+    const warn   = document.getElementById('overlap-warning');
+    if (!herdId || isNaN(from) || isNaN(to) || from >= to) { warn.classList.add('hidden'); return; }
+
+    const overlap = currentRules.find(r =>
+        String(r.herd_id) === String(herdId) &&
+        from < r.month_to && to > r.month_from
+    );
+    if (overlap) {
+        warn.textContent = `⚠️ ${overlap.month_from}–${overlap.month_to} сарын мужтай давхцаж байна (${overlap.label || overlap.color})`;
+        warn.classList.remove('hidden');
+    } else {
+        warn.classList.add('hidden');
+    }
+}
+
+// Хуудас ачаалахад swatches render хийх
+document.addEventListener('DOMContentLoaded', renderSwatches);
+
+function showView(v) {
+    ['list','month'].forEach(name => {
+        document.getElementById('view-' + name).classList.toggle('hidden', name !== v);
+        const btn = document.getElementById('btn-' + name);
+        btn.classList.toggle('bg-blue-600', name === v);
+        btn.classList.toggle('text-white', name === v);
+        btn.classList.toggle('bg-white', name !== v);
+        btn.classList.toggle('text-gray-600', name !== v);
+        btn.classList.toggle('border', name !== v);
+    });
+}
+
+function toggleColorSettings() {
+    document.getElementById('color-settings-panel').classList.toggle('hidden');
+    renderSwatches();
+}
+
+function getCsrf() {
+    return document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith('csrftoken='))?.split('=')[1] || '';
+}
+
+async function saveColorRule() {
+    const herdSel = document.getElementById('cr-herd');
+    const herdId  = herdSel.value;
+    const from    = document.getElementById('cr-from').value;
+    const to      = document.getElementById('cr-to').value;
+    const color   = document.getElementById('cr-color').value;
+    const label   = document.getElementById('cr-label').value;
+    const msg     = document.getElementById('cr-msg');
+
+    if (!herdId || !from || !to) { showMsg(msg, 'Суурь, сараас, хүртэл талбарыг бөглөнө үү', 'red'); return; }
+    if (parseInt(from) >= parseInt(to)) { showMsg(msg, '"Сараас" нь "Хүртэл"-ээс бага байх ёстой', 'red'); return; }
+    if (!color) { showMsg(msg, 'Өнгө сонгоно уу', 'red'); return; }
+    if (document.getElementById('overlap-warning') && !document.getElementById('overlap-warning').classList.contains('hidden')) {
+        showMsg(msg, 'Давхцсан мужийг засна уу', 'red'); return;
+    }
+
+    const fd = new FormData();
+    fd.append('action', 'save_color_rule');
+    fd.append('herd_id', herdId);
+    fd.append('month_from', from);
+    fd.append('month_to', to);
+    fd.append('color', color);
+    fd.append('label', label);
+    fd.append('csrfmiddlewaretoken', getCsrf());
+
+    const resp = await fetch(window.location.href, { method: 'POST', headers: {'x-requested-with': 'XMLHttpRequest'}, body: fd });
+    const data = await resp.json();
+    if (data.ok) {
+        showMsg(msg, '✓ Хадгалагдлаа', 'green');
+        const herdName = herdSel.options[herdSel.selectedIndex].text;
+
+        // JS дүрмийн жагсаалтад нэмэх
+        currentRules.push({ id: data.id, herd_id: parseInt(herdId), month_from: parseInt(from), month_to: parseInt(to), color, label });
+
+        // DOM-д badge нэмэх
+        const noMsg = document.getElementById('no-rules-msg');
+        if (noMsg) noMsg.remove();
+        let herdBlock = document.querySelector(`[data-herd-block="${herdId}"]`);
+        if (!herdBlock) {
+            herdBlock = document.createElement('div');
+            herdBlock.dataset.herdBlock = herdId;
+            herdBlock.className = 'border border-gray-100 rounded-xl overflow-hidden';
+            herdBlock.innerHTML = `<div class="px-4 py-2 bg-gray-50 border-b border-gray-100 flex items-center justify-between">
+                <span class="font-bold text-gray-700 text-sm">${herdName}</span>
+                <span class="text-xs text-gray-400 herd-count">1 дүрэм</span>
+            </div><div class="flex flex-wrap gap-2 p-3 herd-badges"></div>`;
+            document.getElementById('rules-by-herd').appendChild(herdBlock);
+        } else {
+            const cnt = herdBlock.querySelectorAll('[data-rule-id]').length + 1;
+            herdBlock.querySelector('.herd-count').textContent = cnt + ' дүрэм';
+        }
+        const badge = document.createElement('div');
+        badge.dataset.ruleId = data.id;
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-white text-xs font-bold shadow-sm';
+        badge.style.background = color;
+        badge.innerHTML = `<span>${from}–${to} сар${label ? ': ' + label : ''}</span>
+            <button onclick="deleteColorRule(${data.id}, this)" class="ml-1 opacity-70 hover:opacity-100 text-base leading-none font-black">&times;</button>`;
+        herdBlock.querySelector('.herd-badges').appendChild(badge);
+
+        // Цэвэрлэх
+        herdSel.value = '';
+        document.getElementById('cr-from').value  = '';
+        document.getElementById('cr-to').value    = '';
+        document.getElementById('cr-label').value = '';
+        document.getElementById('cr-color').value = '';
+        document.getElementById('overlap-warning').classList.add('hidden');
+        renderSwatches();
+    } else {
+        showMsg(msg, '✗ Алдаа: ' + (data.error || ''), 'red');
+    }
+}
+
+async function deleteColorRule(ruleId, btn) {
+    if (!confirm('Энэ дүрмийг устгах уу?')) return;
+    const fd = new FormData();
+    fd.append('action', 'delete_color_rule');
+    fd.append('rule_id', ruleId);
+    fd.append('csrfmiddlewaretoken', getCsrf());
+    const resp = await fetch(window.location.href, { method: 'POST', headers: {'x-requested-with': 'XMLHttpRequest'}, body: fd });
+    const data = await resp.json();
+    if (data.ok) {
+        // JS дүрмийн жагсаалтаас хасах
+        currentRules = currentRules.filter(r => r.id !== ruleId);
+        // Badge устгах
+        const badge = document.querySelector(`[data-rule-id="${ruleId}"]`);
+        if (badge) {
+            const badgesDiv = badge.closest('.herd-badges');
+            badge.remove();
+            if (badgesDiv && badgesDiv.children.length === 0) {
+                badgesDiv.closest('[data-herd-block]')?.remove();
+            }
+        }
+        renderSwatches();
+    }
+}
+
+function showMsg(el, text, color) {
+    el.textContent = text;
+    el.className = `text-xs font-semibold ${color === 'green' ? 'text-green-600' : 'text-red-600'}`;
+    el.classList.remove('hidden');
+    setTimeout(() => el.classList.add('hidden'), 3000);
+}
+</script>
+{% endblock %}
