@@ -35,7 +35,7 @@
                     {% for log in logs %}
                     <tr class="hover:bg-gray-50">
                         <td class="px-4 py-2.5 text-gray-500 whitespace-nowrap">{{ log.timestamp|date:"Y.m.d H:i" }}</td>
-                        <td class="px-4 py-2.5 font-semibold text-gray-700">{{ log.user.get_full_name|default:log.user.username }}</td>
+                        <td class="px-4 py-2.5 font-semibold text-gray-700">{% if log.user %}{{ log.user.get_full_name|default:log.user.username }}{% else %}—{% endif %}</td>
                         <td class="px-4 py-2.5">
                             {% if log.action == 'herd_move' %}
                             <span class="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded-full">{{ log.get_action_display }}</span>

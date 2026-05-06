@@ -114,6 +114,7 @@
                 <span class="text-xs font-bold text-gray-500 mr-1">Сонгосон:</span>
                 <span id="no-selection" class="text-xs text-gray-400">Мал сонгоогүй байна — зүүн талаас сонгоно уу</span>
                 <div id="chips-container" class="flex flex-wrap gap-2"></div>
+                <button id="clear-all-btn" onclick="clearAll()" class="hidden ml-auto text-xs text-red-500 hover:underline shrink-0">Бүгдийг арилгах</button>
             </div>
         </div>
 
@@ -165,10 +166,20 @@ const COLORS = [
     '#EC4899','#06B6D4','#84CC16','#F97316','#6366F1',
 ];
 
-let selectedIds = [];   // [{id, label, color}]
-let allSeries   = [];   // raw series from API
-let chart       = null;
-let mode        = 'weight';  // 'weight' | 'gain'
+const STORAGE_KEY = 'weight_selected';
+// [{id, label, color}] — sessionStorage-д хадгална
+let selectedIds = [];
+try {
+    selectedIds = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]');
+} catch(e) { sessionStorage.removeItem(STORAGE_KEY); }
+
+let allSeries = [];
+let chart     = null;
+let mode      = 'weight';
+
+function saveStorage() {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(selectedIds));
+}
 
 // ── Мал сонгох / арилгах ─────────────────────────────────────
 function toggleCow(row) {
@@ -185,6 +196,7 @@ function toggleCow(row) {
         const dot = row.querySelector('.selected-dot');
         dot.classList.remove('hidden');
         dot.style.background = color;
+        saveStorage();
         renderChips();
         fetchAndDraw();
     }
@@ -192,13 +204,13 @@ function toggleCow(row) {
 
 function removeCow(id) {
     selectedIds = selectedIds.filter(x => x.id !== id);
-    // reassign colors so they stay consistent
     selectedIds.forEach((s, i) => s.color = COLORS[i % COLORS.length]);
     const row = document.querySelector(`.cow-row[data-id="${id}"]`);
     if (row) {
         row.classList.remove('bg-blue-50');
         row.querySelector('.selected-dot').classList.add('hidden');
     }
+    saveStorage();
     renderChips();
     fetchAndDraw();
 }
@@ -209,11 +221,17 @@ function clearAll() {
 
 // ── Chip badge-үүд ───────────────────────────────────────────
 function renderChips() {
-    const container = document.getElementById('chips-container');
-    const noSel     = document.getElementById('no-selection');
+    const container  = document.getElementById('chips-container');
+    const noSel      = document.getElementById('no-selection');
+    const clearBtn   = document.getElementById('clear-all-btn');
     container.innerHTML = '';
-    if (selectedIds.length === 0) { noSel.classList.remove('hidden'); return; }
+    if (selectedIds.length === 0) {
+        noSel.classList.remove('hidden');
+        clearBtn.classList.add('hidden');
+        return;
+    }
     noSel.classList.add('hidden');
+    clearBtn.classList.remove('hidden');
     selectedIds.forEach(s => {
         const chip = document.createElement('span');
         chip.className = 'flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold text-white cursor-pointer';
@@ -355,6 +373,21 @@ function setMode(m) {
         btn.classList.toggle('border', !active);
     });
     drawChart();
+}
+
+// ── Хуудас ачаалагдахад өмнөх сонголтыг сэргээх ─────────────
+document.querySelectorAll('.cow-row').forEach(row => {
+    const found = selectedIds.find(s => s.id === row.dataset.id);
+    if (found) {
+        row.classList.add('bg-blue-50');
+        const dot = row.querySelector('.selected-dot');
+        dot.classList.remove('hidden');
+        dot.style.background = found.color;
+    }
+});
+if (selectedIds.length > 0) {
+    renderChips();
+    fetchAndDraw();
 }
 </script>
 {% endblock %}

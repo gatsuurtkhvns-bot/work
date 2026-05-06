@@ -65,22 +65,35 @@
 </div>
 {% endif %}
 
+<!-- Сонгосон малын chip badges -->
+<div class="max-w-6xl mx-auto mb-3">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 px-4 py-3 min-h-[48px] flex flex-wrap gap-2 items-center">
+        <span class="text-xs font-bold text-gray-500 shrink-0">Сонгосон:</span>
+        <span id="no-selection-msg" class="text-xs text-gray-400">Мал сонгоогүй байна — мөр дарж сонгоно уу</span>
+        <div id="chips-container" class="flex flex-wrap gap-1.5"></div>
+        <button type="button" onclick="clearAll()" id="clear-btn"
+            class="hidden ml-auto text-xs text-red-500 hover:underline shrink-0">Бүгдийг арилгах</button>
+    </div>
+</div>
+
 <div class="max-w-6xl mx-auto flex flex-col lg:flex-row gap-5">
 
     <!-- Cow table -->
     <div class="lg:w-3/4">
         <form method="post" action="?{{ request.GET.urlencode }}" id="plan-form">
             {% csrf_token %}
+            <div id="hidden-ids"></div>
             <div class="mb-2 flex items-center gap-3">
                 <label class="text-sm text-blue-700 font-semibold">Шүүлтүүрт олдсон: {{ total_count }} толгой мал</label>
                 <a href="{% url 'slaughter_history' %}" class="ml-auto text-sm text-purple-600 font-semibold hover:underline">📋 Товлолтын түүх харах →</a>
             </div>
-            <div class="bg-white rounded-xl shadow overflow-x-auto">
+            <div class="bg-white rounded-xl shadow overflow-auto rounded-xl" style="max-height: calc(100vh - 260px);">
                 <table class="w-full text-sm">
-                    <thead class="bg-gray-50 text-xs text-gray-500 uppercase">
+                    <thead class="bg-gray-50 text-xs text-gray-500 uppercase sticky top-0 z-10 shadow-sm">
                         <tr>
-                            <th class="px-3 py-2 text-left">
-                                <input type="checkbox" id="check_all" class="h-4 w-4 rounded border-gray-300 cursor-pointer">
+                            <th class="px-3 py-2 w-8">
+                                <button type="button" onclick="toggleAll()"
+                                    class="text-xs text-blue-600 font-semibold hover:underline whitespace-nowrap">Бүгд</button>
                             </th>
                             <th class="px-3 py-2 text-left">Чип</th>
                             <th class="px-3 py-2 text-left">Бирк</th>
@@ -93,18 +106,23 @@
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         {% for cow in cows %}
-                        <tr class="cow-row hover:bg-gray-50">
-                            <td class="px-3 py-2">
-                                <input type="checkbox" name="selected" value="{{ cow.pk }}" class="cow-checkbox h-4 w-4 rounded border-gray-300 cursor-pointer"
-                                    data-birk="{{ cow.birk|lower }}" data-chip="{{ cow.chip|lower }}">
+                        <tr class="cow-row hover:bg-blue-50 cursor-pointer transition-colors"
+                            onclick="toggleRow(this)"
+                            data-id="{{ cow.pk }}"
+                            data-label="{{ cow.chip|default:cow.birk|default:cow.pk }}"
+                            data-birk="{{ cow.birk|lower }}"
+                            data-chip="{{ cow.chip|lower }}">
+                            <td class="px-3 py-2.5 text-center">
+                                <span class="sel-dot hidden w-3 h-3 rounded-full inline-block bg-green-500"></span>
+                                <span class="unsel-dot w-3 h-3 rounded-full inline-block border-2 border-gray-300"></span>
                             </td>
-                            <td class="px-3 py-2 font-mono text-gray-700">{{ cow.chip|default:"—" }}</td>
-                            <td class="px-3 py-2 font-mono text-gray-600">{{ cow.birk|default:"—" }}</td>
-                            <td class="px-3 py-2 text-gray-600">{{ cow.herd }}</td>
-                            <td class="px-3 py-2 text-gray-600">{{ cow.gender }}</td>
-                            <td class="px-3 py-2 text-gray-600">{{ cow.age_in_months }}</td>
-                            <td class="px-3 py-2 text-gray-600">{{ cow.latest_weight }}</td>
-                            <td class="px-3 py-2">
+                            <td class="px-3 py-2.5 font-mono text-gray-700">{{ cow.chip|default:"—" }}</td>
+                            <td class="px-3 py-2.5 font-mono text-gray-600">{{ cow.birk|default:"—" }}</td>
+                            <td class="px-3 py-2.5 text-gray-600">{{ cow.herd }}</td>
+                            <td class="px-3 py-2.5 text-gray-600">{{ cow.gender }}</td>
+                            <td class="px-3 py-2.5 text-gray-600">{{ cow.age_in_months }}</td>
+                            <td class="px-3 py-2.5 text-gray-600">{{ cow.latest_weight }}</td>
+                            <td class="px-3 py-2.5">
                                 {% with last_plan=cow.slaughter_plans.first %}
                                 {% if last_plan and last_plan.status == 'planned' %}
                                 <span class="text-xs bg-yellow-100 text-yellow-700 font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
@@ -159,7 +177,7 @@
                     placeholder="Нэмэлт мэдээлэл..."></textarea>
             </div>
 
-            <div id="selected-count" class="text-xs text-gray-500 mb-3">Сонгогдсон мал: <span id="cnt">0</span></div>
+            <div class="text-xs text-gray-500 mb-3">Сонгогдсон мал: <span id="cnt" class="font-bold text-gray-700">0</span></div>
 
             <button type="submit" form="plan-form" onclick="return confirmPlan(event)"
                 class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-lg text-sm transition-colors">
@@ -187,45 +205,143 @@
 </div>
 
 <script>
-document.getElementById('check_all').addEventListener('change', function () {
-    document.querySelectorAll('.cow-checkbox').forEach(cb => cb.checked = this.checked);
-    updateCount();
-});
-document.addEventListener('change', function (e) {
-    if (e.target.classList.contains('cow-checkbox')) updateCount();
-});
-function updateCount() {
-    document.getElementById('cnt').textContent = document.querySelectorAll('.cow-checkbox:checked').length;
+// {id -> label} хэлбэрээр хадгална — шүүлтүүр өөрчлөгдөхөд label алдагдахгүй
+const STORAGE_KEY = 'slaughter_selected';
+let selected;
+try {
+    selected = new Map(JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '[]'));
+} catch(e) {
+    sessionStorage.removeItem(STORAGE_KEY);
+    selected = new Map();
 }
+
+function saveStorage() {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify([...selected]));
+}
+
+function setRowVisual(row, on) {
+    row.classList.toggle('bg-blue-50', on);
+    row.querySelector('.sel-dot').classList.toggle('hidden', !on);
+    row.querySelector('.unsel-dot').classList.toggle('hidden', on);
+}
+
+function toggleRow(row) {
+    const id    = row.dataset.id;
+    const label = row.dataset.label;
+    if (selected.has(id)) {
+        selected.delete(id);
+        setRowVisual(row, false);
+    } else {
+        selected.set(id, label);
+        setRowVisual(row, true);
+    }
+    saveStorage();
+    renderChips();
+    syncHiddenInputs();
+}
+
+function toggleAll() {
+    const visibleRows = [...document.querySelectorAll('.cow-row')].filter(r => r.style.display !== 'none');
+    const allSelected = visibleRows.every(r => selected.has(r.dataset.id));
+    visibleRows.forEach(row => {
+        if (allSelected) {
+            selected.delete(row.dataset.id);
+            setRowVisual(row, false);
+        } else {
+            selected.set(row.dataset.id, row.dataset.label);
+            setRowVisual(row, true);
+        }
+    });
+    saveStorage();
+    renderChips();
+    syncHiddenInputs();
+}
+
+function clearAll() {
+    document.querySelectorAll('.cow-row').forEach(row => setRowVisual(row, false));
+    selected.clear();
+    saveStorage();
+    renderChips();
+    syncHiddenInputs();
+}
+
+function renderChips() {
+    const container = document.getElementById('chips-container');
+    const noMsg     = document.getElementById('no-selection-msg');
+    const clearBtn  = document.getElementById('clear-btn');
+    document.getElementById('cnt').textContent = selected.size;
+    container.innerHTML = '';
+    if (selected.size === 0) {
+        noMsg.classList.remove('hidden');
+        clearBtn.classList.add('hidden');
+        return;
+    }
+    noMsg.classList.add('hidden');
+    clearBtn.classList.remove('hidden');
+    selected.forEach((label, id) => {
+        const span = document.createElement('span');
+        span.className = 'flex items-center gap-1 bg-green-100 text-green-800 text-xs font-bold px-2.5 py-1 rounded-full hover:bg-green-200';
+        span.innerHTML = `<span class="w-2 h-2 rounded-full bg-green-500 inline-block"></span>${label}
+            <span onclick="removeOne('${id}')" class="ml-0.5 text-green-500 hover:text-red-500 cursor-pointer">✕</span>`;
+        container.appendChild(span);
+    });
+}
+
+function removeOne(id) {
+    selected.delete(id);
+    const row = document.querySelector(`.cow-row[data-id="${id}"]`);
+    if (row) setRowVisual(row, false);
+    saveStorage();
+    renderChips();
+    syncHiddenInputs();
+}
+
+function syncHiddenInputs() {
+    const container = document.getElementById('hidden-ids');
+    container.innerHTML = '';
+    selected.forEach((_, id) => {
+        const inp = document.createElement('input');
+        inp.type = 'hidden'; inp.name = 'selected'; inp.value = id;
+        container.appendChild(inp);
+    });
+}
+
+// Хуудас ачаалагдахад өмнөх сонголтыг сэргээх
+document.querySelectorAll('.cow-row').forEach(row => {
+    if (selected.has(row.dataset.id)) setRowVisual(row, true);
+});
+renderChips();
+syncHiddenInputs();
+
+// Товлох дарахад storage цэвэрлэх
+document.getElementById('plan-form').addEventListener('submit', function() {
+    sessionStorage.removeItem(STORAGE_KEY);
+});
 
 document.getElementById('quickSearch').addEventListener('input', function () {
     const q = this.value.toLowerCase();
     document.querySelectorAll('.cow-row').forEach(row => {
-        const birk = row.querySelector('.cow-checkbox').dataset.birk || '';
-        const chip = row.querySelector('.cow-checkbox').dataset.chip || '';
+        const birk = row.dataset.birk || '';
+        const chip = row.dataset.chip || '';
         row.style.display = (birk.includes(q) || chip.includes(q)) ? '' : 'none';
     });
 });
 
 function confirmPlan(e) {
-    const cnt = document.querySelectorAll('.cow-checkbox:checked').length;
-    if (cnt === 0) { alert('Мал сонгоогүй байна.'); return false; }
-    const date = document.getElementById('scheduled_date').value;
-    if (!date) { alert('Товлосон огноо оруулна уу.'); return false; }
+    if (selected.size === 0) { alert('Мал сонгоогүй байна.'); return false; }
+    const dt = document.getElementById('scheduled_date').value;
+    if (!dt) { alert('Товлосон огноо оруулна уу.'); return false; }
     const type = document.getElementById('action_type').options[document.getElementById('action_type').selectedIndex].text;
-    return confirm(`${cnt} малыг ${type} — ${date} өдөр товлох уу?`);
+    return confirm(`${selected.size} малыг ${type} — ${dt} өдөр товлох уу?`);
 }
 
 function prepCertForm(e) {
-    const checked = document.querySelectorAll('.cow-checkbox:checked');
-    if (checked.length === 0) { alert('Мал сонгоогүй байна.'); return false; }
+    if (selected.size === 0) { alert('Мал сонгоогүй байна.'); return false; }
     const container = document.getElementById('cert-hidden-ids');
     container.innerHTML = '';
-    checked.forEach(cb => {
+    selected.forEach((_, id) => {
         const inp = document.createElement('input');
-        inp.type = 'hidden';
-        inp.name = 'selected';
-        inp.value = cb.value;
+        inp.type = 'hidden'; inp.name = 'selected'; inp.value = id;
         container.appendChild(inp);
     });
     return true;

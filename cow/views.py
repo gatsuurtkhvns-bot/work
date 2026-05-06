@@ -224,10 +224,8 @@ def slaughter_plan_view(request):
 
 @role_required('AD', 'MZ')
 def slaughter_history_view(request):
-    plans = SlaughterSalePlan.objects.select_related('cow', 'cow__herd', 'created_by').all()
-    status_filter = request.GET.get('status', '')
-    if status_filter:
-        plans = plans.filter(status=status_filter)
+    status_filter = request.GET.get('status', 'planned')
+    plans = SlaughterSalePlan.objects.select_related('cow', 'cow__herd', 'created_by').filter(status=status_filter)
     return render(request, 'slaughter_history.html', {
         'plans': plans,
         'status_filter': status_filter,

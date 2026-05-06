@@ -187,3 +187,6 @@ msgstr "%(verbose_name)s сонгох"
 
 msgid "Are you sure?"
 msgstr "Итгэлтэй байна уу?"
+
+msgid "You are authenticated as %(username)s, but are not authorized to access this page. Would you like to login to a different account?"
+msgstr "Та %(username)s нэрээр нэвтэрсэн байна гэвч энэ хуудас руу хандах эрх байхгүй байна. Та өөр эрхээр нэвтрэх үү?"

@@ -40,9 +40,6 @@
 
     <!-- Status tabs -->
     <div class="flex gap-2 mb-4 flex-wrap">
-        <a href="?" class="px-4 py-1.5 rounded-full text-sm font-semibold {% if not status_filter %}bg-gray-800 text-white{% else %}bg-gray-100 text-gray-600 hover:bg-gray-200{% endif %}">
-            Бүгд
-        </a>
         <a href="?status=planned" class="px-4 py-1.5 rounded-full text-sm font-semibold {% if status_filter == 'planned' %}bg-yellow-500 text-white{% else %}bg-yellow-100 text-yellow-700 hover:bg-yellow-200{% endif %}">
             Товлосон
         </a>
@@ -117,8 +114,8 @@
                                         class="text-xs border border-gray-300 rounded p-0.5 w-28">
                                     <button type="submit"
                                         class="text-xs bg-green-600 hover:bg-green-700 text-white font-semibold px-2 py-1 rounded whitespace-nowrap"
-                                        onclick="return confirm('Хийгдсэн болгох уу? Малын төлөв өөрчлөгдөнө.')">
-                                        ✓ Хийгдсэн
+                                        onclick="return confirm('Баталгаажуулах уу? Малын төлөв өөрчлөгдөнө.')">
+                                        ✓ Баталгаажуулах
                                     </button>
                                 </form>
                                 <!-- Cancel -->
