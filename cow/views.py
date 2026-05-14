@@ -6,7 +6,7 @@ from django.db.models import Count, OuterRef, Subquery, Max, Avg, Sum, Q
 from django.db.models.functions import TruncMonth
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
-from .models import Cow, Breed, LivestockExit, LivestockExitImage, Insemination, CalvingRecord, WeightLog, HerdMovement, HealthRecord, HealthRecordImage, Diagnosis, Vaccine, VaccinationRecord, ParasiteRecord, Parasite, IDHistory, AuditLog, SlaughterSalePlan, OtherAnimal, HerdPregnancyColor, Herd
+from .models import Cow, Breed, LivestockExit, LivestockExitImage, Insemination, CalvingRecord, WeightLog, HerdMovement, HealthRecord, HealthRecordImage, Diagnosis, Vaccine, VaccinationRecord, ParasiteRecord, Parasite, IDHistory, AuditLog, SlaughterSalePlan, OtherAnimal, HerdPregnancyColor, Herd, SireGroup, PregnancyCheck
 from django.shortcuts import redirect, render, get_object_or_404
 from django.http import HttpResponse, JsonResponse
 from .filters import CowFilter
@@ -118,8 +118,65 @@ def dashboard(request):
     return render(request, 'dashboard.html', context)
 
 @role_required('AD', 'MZ')
+def cow_id_change_ajax(request, cow_id):
+    """AJAX: чип/бирк өөрчлөх болон түүх татах"""
+    cow = get_object_or_404(Cow, pk=cow_id)
+    if request.method == 'POST':
+        old_birk = cow.birk
+        old_chip = cow.chip
+        new_birk = request.POST.get('birk', '').strip()
+        new_chip = request.POST.get('chip', '').strip()
+        changes = []
+        if old_birk != new_birk:
+            changes.append(f"Бирк ({old_birk} → {new_birk})")
+        if old_chip != new_chip:
+            changes.append(f"Чип ({old_chip} → {new_chip})")
+        if changes:
+            IDHistory.objects.create(
+                cow=cow, old_birk=old_birk or '', old_chip=old_chip or '',
+                reason=', '.join(changes), changed_by=request.user,
+            )
+            cow.birk = new_birk
+            cow.chip = new_chip
+            cow.save()
+            for change in changes:
+                action = 'chip_change' if 'Чип' in change else 'birk_change'
+                write_log(request.user, action, cow, change)
+        return JsonResponse({'ok': True, 'birk': cow.birk or '', 'chip': cow.chip or '', 'changed': bool(changes)})
+
+    history = list(
+        cow.id_history.select_related('changed_by').order_by('-change_date')[:20].values(
+            'change_date', 'old_birk', 'old_chip', 'reason',
+            'changed_by__first_name', 'changed_by__last_name', 'changed_by__username'
+        )
+    )
+    for h in history:
+        h['change_date'] = h['change_date'].strftime('%Y.%m.%d %H:%M')
+        fn = h.pop('changed_by__first_name') or ''
+        ln = h.pop('changed_by__last_name') or ''
+        un = h.pop('changed_by__username') or ''
+        h['changed_by'] = (f"{fn} {ln}".strip()) or un
+    return JsonResponse({
+        'birk': cow.birk or '', 'chip': cow.chip or '',
+        'info': f"{cow.breed} | {cow.gender} | {cow.age_display} | {cow.herd}",
+        'history': history,
+    })
+
+
 def duplicate_check_view(request):
-    # Давхардсан чип
+    # ── Хайлт ─────────────────────────────────────────────────────
+    q = request.GET.get('q', '').strip()
+
+    search_results = []
+    if q:
+        search_results = (
+            Cow.objects
+            .filter(Q(birk__icontains=q) | Q(chip__icontains=q))
+            .select_related('herd', 'breed')
+            .order_by('state', 'birk')[:100]
+        )
+
+    # ── Давхардсан чип ────────────────────────────────────────────
     dup_chip_values = (
         Cow.objects.exclude(chip__isnull=True).exclude(chip='')
         .values('chip').annotate(cnt=Count('id')).filter(cnt__gt=1)
@@ -130,12 +187,11 @@ def duplicate_check_view(request):
         .select_related('herd', 'breed')
         .order_by('chip', 'id')
     )
-    # chip → [мал жагсаалт] dict
     chip_groups = defaultdict(list)
     for cow in dup_chips:
         chip_groups[cow.chip].append(cow)
 
-    # Давхардсан бирк
+    # ── Давхардсан бирк ───────────────────────────────────────────
     dup_birk_values = (
         Cow.objects.exclude(birk__isnull=True).exclude(birk='')
         .values('birk').annotate(cnt=Count('id')).filter(cnt__gt=1)
@@ -151,6 +207,8 @@ def duplicate_check_view(request):
         birk_groups[cow.birk].append(cow)
 
     return render(request, 'duplicate_check.html', {
+        'q': q,
+        'search_results': search_results,
         'chip_groups': dict(chip_groups),
         'birk_groups': dict(birk_groups),
         'chip_dup_count': len(chip_groups),
@@ -162,6 +220,66 @@ def duplicate_check_view(request):
 def audit_log_view(request):
     logs = AuditLog.objects.select_related('user', 'cow').all()[:200]
     return render(request, 'audit_log.html', {'logs': logs})
+
+
+# ── Эр малын удирдлага ────────────────────────────────────────────
+
+@role_required('AD', 'MZ')
+def male_management_view(request):
+    bulls = Cow.objects.filter(gender='Эр', state='хэвийн').select_related('herd', 'breed', 'sire_group').order_by('herd', 'birth_date')
+
+    herd_id = request.GET.get('herd')
+    purpose = request.GET.get('purpose')
+    if herd_id:
+        bulls = bulls.filter(herd_id=herd_id)
+    if purpose:
+        bulls = bulls.filter(male_purpose=purpose)
+
+    if request.method == 'POST':
+        action   = request.POST.get('action')
+        ids      = request.POST.getlist('selected')
+        if not ids:
+            messages.error(request, 'Нэг ч мал сонгоогүй байна.')
+            return redirect(request.get_full_path())
+
+        qs = Cow.objects.filter(pk__in=ids, gender='Эр')
+
+        if action == 'bull':
+            sg_id = request.POST.get('sire_group_id')
+            sg = SireGroup.objects.filter(pk=sg_id).first() if sg_id else None
+            with transaction.atomic():
+                for cow in qs:
+                    cow.male_purpose = 'bull'
+                    cow.save(update_fields=['male_purpose'])
+                    if sg:
+                        sg.bulls.add(cow)
+            messages.success(request, f'{qs.count()} малыг үржүүлгийн бух болгон бүртгэлээ.')
+
+        elif action == 'castrated':
+            qs.update(male_purpose='castrated')
+            messages.success(request, f'{qs.count()} малыг засагдсан гэж тэмдэглэлээ.')
+
+        elif action == 'slaughter':
+            qs.update(male_purpose='slaughter')
+            messages.success(request, f'{qs.count()} малыг нядалгааны зориулалтаар тэмдэглэлээ.')
+
+        elif action == 'undecided':
+            qs.update(male_purpose='undecided')
+            messages.success(request, f'{qs.count()} малын тэмдэглэлийг арилгалаа.')
+
+        return redirect(request.get_full_path())
+
+    herds       = Herd.objects.all()
+    sire_groups = SireGroup.objects.all()
+    purposes    = Cow.MALE_PURPOSE_CHOICES
+    return render(request, 'male_management.html', {
+        'bulls': bulls,
+        'herds': herds,
+        'sire_groups': sire_groups,
+        'purposes': purposes,
+        'selected_herd': herd_id,
+        'selected_purpose': purpose,
+    })
 
 
 # ── Нядалгаа / Борлуулалт ─────────────────────────────────────────
@@ -314,7 +432,10 @@ def generate_certificate_excel(request):
     from openpyxl.worksheet.pagebreak import Break
 
     cows = list(Cow.objects.filter(pk__in=selected_ids).select_related(
-        'breed', 'color', 'herd', 'mother', 'mother__breed'
+        'breed', 'color', 'herd',
+        'mother', 'mother__breed', 'mother__mother', 'mother__mother__breed',
+        'sire', 'sire__breed', 'sire__mother', 'sire__mother__breed',
+        'sire__sire', 'sire__sire__breed',
     ))
 
     template_path = os.path.join(settings.BASE_DIR, 'static', 'certificate_template.xlsx')
@@ -403,15 +524,17 @@ def generate_certificate_excel(request):
         wc('C21', cow.state)
         # C19:C20 (Төрсөн газар) — хэвээр үлдээнэ
 
+        s = cow.sire  # эцэг бух
+
         wc('G6',  m.birk if m else '')
         wc('G7',  m.age_display if m and m.birth_date else '')
         wc('G8',  str(m.breed) if m and m.breed else '')
-        wc('G9',  '')
-        wc('G11', '')
-        wc('G12', '')
-        wc('G13', '')
-        wc('G14', '')
-        wc('G15', '')
+        wc('G9',  str(m.mother.breed) if m and m.mother and m.mother.breed else '')
+        wc('G11', s.birk if s else '')
+        wc('G12', s.age_display if s and s.birth_date else '')
+        wc('G13', str(s.breed) if s and s.breed else '')
+        wc('G14', str(s.mother.breed) if s and s.mother and s.mother.breed else '')
+        wc('G15', str(s.sire.breed) if s and s.sire and s.sire.breed else '')
         wc('G16', destination)
         wc('G17', '')
         wc('G18', '')
@@ -1685,6 +1808,14 @@ def calving_calendar_view(request):
                 return rule.color, rule.label
         return None, None
 
+    # Хамгийн сүүлийн эерэг хээл шалгалтыг ins_id-аар бэлтгэнэ
+    latest_checks = {}
+    for pc in (PregnancyCheck.objects
+               .filter(result='Эерэг', pregnancy_months__isnull=False)
+               .order_by('insemination_id', '-check_date')):
+        if pc.insemination_id not in latest_checks:
+            latest_checks[pc.insemination_id] = pc
+
     # Хээлтэй, төлөөгүй үнээнүүдийн хээлтүүлгийн бүртгэл
     inseminations = (
         Insemination.objects
@@ -1695,12 +1826,26 @@ def calving_calendar_view(request):
 
     entries = []
     for ins in inseminations:
-        days_pregnant   = (today - ins.date).days
-        months_pregnant = days_pregnant / 30
-        expected_date   = ins.date + timedelta(days=285)
-        days_remaining  = (expected_date - today).days
+        pc = latest_checks.get(ins.pk)
 
-        if days_pregnant < 0:
+        if pc:
+            # Хээл шалгалтын бодит мэдээлэл ашиглана
+            days_since_check = (today - pc.check_date).days
+            months_pregnant  = pc.pregnancy_months + days_since_check / 30
+            remaining_days   = 285 - int(pc.pregnancy_months * 30) - days_since_check
+            expected_date    = pc.check_date + timedelta(days=285 - int(pc.pregnancy_months * 30))
+            check_info       = f"{pc.check_date} ({pc.pregnancy_months} сар)"
+        else:
+            # Хээлтүүлсэн огноогоор тооцох
+            days_pregnant  = (today - ins.date).days
+            if days_pregnant < 0:
+                continue
+            months_pregnant = days_pregnant / 30
+            expected_date   = ins.date + timedelta(days=285)
+            remaining_days  = (expected_date - today).days
+            check_info      = None
+
+        if months_pregnant < 0:
             continue
 
         herd_id = ins.cow.herd_id if ins.cow.herd_id else None
@@ -1711,15 +1856,16 @@ def calving_calendar_view(request):
             'insemination':      ins,
             'ins_date':          ins.date,
             'expected_date':     expected_date,
-            'days_pregnant':     days_pregnant,
+            'days_pregnant':     int(months_pregnant * 30),
             'months_pregnant':   round(months_pregnant, 1),
-            'days_remaining':    days_remaining,
-            'progress':          min(round(days_pregnant / 285 * 100), 100),
-            'overdue':           days_remaining < 0,
-            'days_overdue':      max(0, -days_remaining),
-            'near':              0 <= days_remaining <= 21,
+            'days_remaining':    remaining_days,
+            'progress':          min(round(months_pregnant / 9.5 * 100), 100),
+            'overdue':           remaining_days < 0,
+            'days_overdue':      max(0, -remaining_days),
+            'near':              0 <= remaining_days <= 21,
             'herd_color':        herd_color,
             'herd_color_label':  herd_color_label,
+            'check_info':        check_info,
         })
 
     # Сараар бүлэглэх (төллөх огноогоор)

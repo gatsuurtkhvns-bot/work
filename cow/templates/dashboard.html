@@ -74,15 +74,7 @@
             </a>
             {% endif %}
 
-            <a href="{% url 'changechip' %}" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-green-600">
-                <div class="text-green-600 text-5xl mb-4 group-hover:scale-110 transition-transform">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                </div>
-                <h2 class="text-xl font-bold text-gray-800">Малыг бирк, чипээр хайх</h2>
-                <p class="text-gray-500 text-sm mt-2">Малын бирк эсвэл чип солих</p>
-            </a>
-
-            <a href="{% url 'bulk_edit_cows' %}" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-orange-600">
+<a href="{% url 'bulk_edit_cows' %}" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-orange-600">
                 <div class="text-orange-600 text-5xl mb-4 group-hover:scale-110 transition-transform">
                     <i class="fa-solid fa-cow"></i>
                 </div>
@@ -98,6 +90,14 @@
                 <p class="text-gray-500 text-sm mt-2">График мэдээллүүд</p>
             </a>
 
+            <a href="{% url 'male_management' %}" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-cyan-500">
+                <div class="text-cyan-500 text-5xl mb-4 group-hover:scale-110 transition-transform">
+                    <i class="fa-solid fa-mars"></i>
+                </div>
+                <h2 class="text-xl font-bold text-gray-800">Эр малын удирдлага</h2>
+                <p class="text-gray-500 text-sm mt-2">Бух, засагдсан, нядалгааны зориулалт хуваарилах</p>
+            </a>
+
             <a href="{% url 'slaughter_plan' %}" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-red-500">
                 <div class="text-red-500 text-5xl mb-4 group-hover:scale-110 transition-transform">
                     <i class="fa-solid fa-scissors"></i>
@@ -108,10 +108,10 @@
 
             <a href="{% url 'duplicate_check' %}" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-yellow-500">
                 <div class="text-yellow-500 text-5xl mb-4 group-hover:scale-110 transition-transform">
-                    <i class="fa-solid fa-clone"></i>
+                    <i class="fa-solid fa-magnifying-glass"></i>
                 </div>
-                <h2 class="text-xl font-bold text-gray-800">Давхардал шалгах</h2>
-                <p class="text-gray-500 text-sm mt-2">Давхардсан чип / бирк илрүүлэх</p>
+                <h2 class="text-xl font-bold text-gray-800">Бирк / Чип өөрчлөх</h2>
+                <p class="text-gray-500 text-sm mt-2">Бирк / чипээр хайх, өөрчлөх, давхардал илрүүлэх</p>
             </a>
             <a href="{% url 'weight_chart' %}" class="bg-white p-8 rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 text-center group border-t-4 border-indigo-400">
                 <div class="text-indigo-500 text-5xl mb-4 group-hover:scale-110 transition-transform">

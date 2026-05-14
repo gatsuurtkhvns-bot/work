@@ -184,6 +184,7 @@
                 </div>
                 <div class="flex justify-between text-xs text-gray-400 mt-0.5">
                     <span>Хээлтүүлсэн: {{ e.ins_date|date:"Y.m.d" }}</span>
+                    {% if e.check_info %}<span class="text-blue-500">Шалгалт: {{ e.check_info }}</span>{% endif %}
                     <span>Төлөвлөсөн: {{ e.expected_date|date:"Y.m.d" }}</span>
                 </div>
             </div>
@@ -224,6 +225,7 @@
                 </div>
                 <div class="flex justify-between text-xs text-gray-400 mt-0.5">
                     <span>Хээлтүүлсэн: {{ e.ins_date|date:"Y.m.d" }}</span>
+                    {% if e.check_info %}<span class="text-blue-500">Шалгалт: {{ e.check_info }}</span>{% endif %}
                     <span>Төлөвлөсөн: {{ e.expected_date|date:"Y.m.d" }}</span>
                 </div>
             </div>
@@ -265,6 +267,7 @@
                 </div>
                 <div class="flex justify-between text-xs text-gray-400 mt-0.5">
                     <span>Хээлтүүлсэн: {{ e.ins_date|date:"Y.m.d" }}</span>
+                    {% if e.check_info %}<span class="text-blue-500">Шалгалт: {{ e.check_info }}</span>{% endif %}
                     <span>Төлөвлөсөн: {{ e.expected_date|date:"Y.m.d" }}</span>
                 </div>
             </div>
@@ -316,7 +319,10 @@
                         {{ e.cow.herd.name|default:"—" }}
                         {% endif %}
                     </td>
-                    <td class="px-4 py-2 text-gray-500">{{ e.ins_date|date:"Y.m.d" }}</td>
+                    <td class="px-4 py-2 text-gray-500">
+                        {{ e.ins_date|date:"Y.m.d" }}
+                        {% if e.check_info %}<br><span class="text-xs text-blue-500">Шалгалт: {{ e.check_info }}</span>{% endif %}
+                    </td>
                     <td class="px-4 py-2 font-semibold {% if e.overdue %}text-red-600{% elif e.near %}text-yellow-600{% else %}text-gray-700{% endif %}">
                         {{ e.expected_date|date:"Y.m.d" }}
                     </td>

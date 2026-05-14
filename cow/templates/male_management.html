@@ -1,0 +1,179 @@
+{% extends 'base.html' %}
+{% block breadcrumb %}
+<li aria-current="page">
+    <div class="flex items-center">
+        <svg class="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path></svg>
+        <span class="ml-1 text-sm font-bold text-gray-500 md:ml-2">Эр малын удирдлага</span>
+    </div>
+</li>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto mt-6 px-2">
+
+    {% if messages %}
+    <div class="mb-4 space-y-2">
+        {% for msg in messages %}
+        <div class="px-4 py-2 rounded-lg text-sm font-bold {% if msg.tags == 'success' %}bg-green-100 text-green-700 border border-green-200{% else %}bg-red-100 text-red-700 border border-red-200{% endif %}">{{ msg }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Шүүлтүүр -->
+    <div class="bg-white rounded-2xl shadow border border-gray-100 p-4 mb-4">
+        <form method="get" class="flex flex-wrap gap-3 items-end">
+            <div>
+                <label class="block text-xs text-gray-500 mb-1">Суурь</label>
+                <select name="herd" class="border rounded-lg px-3 py-1.5 text-sm">
+                    <option value="">Бүгд</option>
+                    {% for h in herds %}
+                    <option value="{{ h.pk }}" {% if selected_herd == h.pk|stringformat:"s" %}selected{% endif %}>{{ h.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs text-gray-500 mb-1">Зориулалт</label>
+                <select name="purpose" class="border rounded-lg px-3 py-1.5 text-sm">
+                    <option value="">Бүгд</option>
+                    {% for val, label in purposes %}
+                    <option value="{{ val }}" {% if selected_purpose == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="bg-blue-600 text-white px-4 py-1.5 rounded-lg text-sm hover:bg-blue-700">Шүүх</button>
+            <a href="?" class="text-sm text-gray-400 hover:text-gray-600 self-end pb-1">Цэвэрлэх</a>
+        </form>
+    </div>
+
+    <form method="post">
+        {% csrf_token %}
+        <div class="bg-white rounded-2xl shadow border border-gray-100 overflow-hidden">
+            <div class="px-5 py-3 border-b border-gray-100 flex items-center justify-between flex-wrap gap-2">
+                <h2 class="text-base font-bold text-gray-700">Эр мал — нийт {{ bulls|length }} толгой</h2>
+                <div class="flex flex-wrap gap-2 items-center">
+                    <span class="text-xs text-gray-400">Сонгосонд:</span>
+                    <button type="submit" name="action" value="bull"
+                        onclick="return checkSelected() && confirmBull(event)"
+                        class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+                        Үржүүлгийн бух болгох
+                    </button>
+                    <button type="submit" name="action" value="castrated"
+                        onclick="return checkSelected() && confirm('Сонгосон малыг засагдсан гэж тэмдэглэх үү?')"
+                        class="bg-yellow-500 hover:bg-yellow-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+                        Засагдсан
+                    </button>
+                    <button type="submit" name="action" value="slaughter"
+                        onclick="return checkSelected() && confirm('Сонгосон малыг нядалгааны зориулалтаар тэмдэглэх үү?')"
+                        class="bg-red-500 hover:bg-red-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+                        Нядалгааны зориулалт
+                    </button>
+                    <button type="submit" name="action" value="undecided"
+                        onclick="return checkSelected() && confirm('Сонгосон малын тэмдэглэлийг арилгах уу?')"
+                        class="bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-semibold px-3 py-1.5 rounded-lg">
+                        Тэмдэглэл арилгах
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-auto" style="max-height: calc(100vh - 280px);">
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-50 text-xs text-gray-500 uppercase sticky top-0 z-10 shadow-sm">
+                        <tr>
+                            <th class="px-3 py-3 text-left">
+                                <input type="checkbox" id="check_all" class="h-4 w-4 rounded border-gray-300 cursor-pointer">
+                            </th>
+                            <th class="px-3 py-3 text-left">Чип</th>
+                            <th class="px-3 py-3 text-left">Бирк</th>
+                            <th class="px-3 py-3 text-left">Суурь</th>
+                            <th class="px-3 py-3 text-left">Нас</th>
+                            <th class="px-3 py-3 text-left">Үүлдэр</th>
+                            <th class="px-3 py-3 text-left">Бухын сүрэг</th>
+                            <th class="px-3 py-3 text-left">Зориулалт</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for cow in bulls %}
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-3 py-2.5">
+                                <input type="checkbox" name="selected" value="{{ cow.pk }}" class="cow-cb h-4 w-4 rounded border-gray-300 cursor-pointer">
+                            </td>
+                            <td class="px-3 py-2.5 font-mono text-gray-700">{{ cow.chip|default:"—" }}</td>
+                            <td class="px-3 py-2.5 font-mono text-gray-600">{{ cow.birk|default:"—" }}</td>
+                            <td class="px-3 py-2.5 text-gray-600">{{ cow.herd }}</td>
+                            <td class="px-3 py-2.5 text-gray-600">{{ cow.age_in_months }} сар</td>
+                            <td class="px-3 py-2.5 text-gray-600">{{ cow.breed }}</td>
+                            <td class="px-3 py-2.5 text-gray-500 text-xs">{{ cow.sire_group|default:"—" }}</td>
+                            <td class="px-3 py-2.5">
+                                {% if cow.male_purpose == 'bull' %}
+                                <span class="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded-full">Үржүүлгийн бух</span>
+                                {% elif cow.male_purpose == 'castrated' %}
+                                <span class="bg-yellow-100 text-yellow-700 text-xs font-bold px-2 py-0.5 rounded-full">Засагдсан</span>
+                                {% elif cow.male_purpose == 'slaughter' %}
+                                <span class="bg-red-100 text-red-700 text-xs font-bold px-2 py-0.5 rounded-full">Нядалгааны зориулалт</span>
+                                {% else %}
+                                <span class="bg-gray-100 text-gray-500 text-xs px-2 py-0.5 rounded-full">Шийдэгдээгүй</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="px-4 py-10 text-center text-gray-400">Эр мал олдсонгүй.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Үржүүлгийн бух болгох үед бухын сүрэг сонгох -->
+        <div id="bull-modal" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
+            <div class="bg-white rounded-2xl shadow-xl p-6 w-80">
+                <h3 class="text-base font-bold text-gray-700 mb-4">Бухын сүрэг сонгох</h3>
+                <select id="sire-group-select" name="sire_group_id" class="w-full border rounded-lg px-3 py-2 text-sm mb-4">
+                    <option value="">— Сүрэгт оруулахгүй —</option>
+                    {% for sg in sire_groups %}
+                    <option value="{{ sg.pk }}">{{ sg.name }}</option>
+                    {% endfor %}
+                </select>
+                <div class="flex gap-3 justify-end">
+                    <button type="button" onclick="closeBullModal()" class="px-4 py-2 text-sm rounded-lg bg-gray-100 hover:bg-gray-200">Болих</button>
+                    <button type="button" onclick="submitBull()" class="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 font-semibold">Баталгаажуулах</button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script>
+document.getElementById('check_all').addEventListener('change', function() {
+    document.querySelectorAll('.cow-cb').forEach(cb => cb.checked = this.checked);
+});
+
+function checkSelected() {
+    const checked = document.querySelectorAll('.cow-cb:checked').length;
+    if (!checked) { alert('Нэг ч мал сонгоогүй байна.'); return false; }
+    return true;
+}
+
+let pendingBullSubmit = false;
+function confirmBull(e) {
+    if (pendingBullSubmit) { pendingBullSubmit = false; return true; }
+    e.preventDefault();
+    document.getElementById('bull-modal').classList.remove('hidden');
+    return false;
+}
+function closeBullModal() {
+    document.getElementById('bull-modal').classList.add('hidden');
+}
+function submitBull() {
+    // sire_group_id-г form-д нэмж submit хийнэ
+    const sg = document.getElementById('sire-group-select').value;
+    const form = document.querySelector('form[method="post"]');
+    let inp = form.querySelector('input[name="sire_group_id"]');
+    if (!inp) { inp = document.createElement('input'); inp.type = 'hidden'; inp.name = 'sire_group_id'; form.appendChild(inp); }
+    inp.value = sg;
+    pendingBullSubmit = true;
+    form.querySelector('button[value="bull"]').click();
+}
+</script>
+{% endblock %}

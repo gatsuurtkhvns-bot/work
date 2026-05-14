@@ -3,7 +3,7 @@
 <li aria-current="page">
     <div class="flex items-center">
         <svg class="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path></svg>
-        <span class="ml-1 text-sm font-bold text-gray-500 md:ml-2">Давхардсан чип / бирк</span>
+        <span class="ml-1 text-sm font-bold text-gray-500 md:ml-2">Бирк / Чип өөрчлөх</span>
     </div>
 </li>
 {% endblock %}
@@ -12,8 +12,107 @@
 <div class="max-w-5xl mx-auto mt-6 space-y-8">
 
     <div>
-        <h2 class="text-xl font-bold text-gray-800 mb-1">🔍 Давхардсан чип / бирк илрүүлэгч</h2>
-        <p class="text-xs text-gray-500">Ижил чип эсвэл бирктэй бүртгэгдсэн малын жагсаалт</p>
+        <h2 class="text-xl font-bold text-gray-800 mb-1">Бирк / Чип өөрчлөх</h2>
+        <p class="text-xs text-gray-500">Бирк эсвэл чипээр хайх, өөрчлөх / ижил дугаартай малыг илрүүлэх</p>
+    </div>
+
+    <!-- Хайлт -->
+    <div class="bg-white rounded-2xl shadow border border-gray-100 p-5">
+        <form method="get" class="flex gap-3">
+            <input type="text" name="q" value="{{ q }}" placeholder="Бирк эсвэл чипийн дугаар..."
+                class="flex-1 border border-gray-300 rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-blue-400 focus:outline-none">
+            <button type="submit" class="bg-blue-600 text-white px-5 py-2 rounded-lg text-sm font-semibold hover:bg-blue-700">Хайх</button>
+            {% if q %}<a href="?" class="self-center text-sm text-gray-400 hover:text-gray-600">Цэвэрлэх</a>{% endif %}
+        </form>
+
+        {% if q %}
+        <div class="mt-4">
+            {% if search_results %}
+            <p class="text-xs text-gray-500 mb-2">{{ search_results|length }} мал олдлоо</p>
+            <div class="overflow-auto rounded-xl border border-gray-200" style="max-height:400px;">
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-50 text-xs text-gray-500 uppercase sticky top-0">
+                        <tr>
+                            <th class="px-4 py-2 text-left">Чип</th>
+                            <th class="px-4 py-2 text-left">Бирк</th>
+                            <th class="px-4 py-2 text-left">Суурь</th>
+                            <th class="px-4 py-2 text-left">Хүйс</th>
+                            <th class="px-4 py-2 text-left">Нас</th>
+                            <th class="px-4 py-2 text-left">Үүлдэр</th>
+                            <th class="px-4 py-2 text-left">Төлөв</th>
+                            <th class="px-4 py-2 text-left"></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for cow in search_results %}
+                        <tr class="hover:bg-gray-50 {% if edit_cow.pk == cow.pk %}bg-blue-50{% endif %}">
+                            <td class="px-4 py-2 font-mono text-gray-700">{{ cow.chip|default:"—" }}</td>
+                            <td class="px-4 py-2 font-mono text-gray-700">{{ cow.birk|default:"—" }}</td>
+                            <td class="px-4 py-2 text-gray-600">{{ cow.herd|default:"—" }}</td>
+                            <td class="px-4 py-2 text-gray-600">{{ cow.gender }}</td>
+                            <td class="px-4 py-2 text-gray-600">{{ cow.age_display }}</td>
+                            <td class="px-4 py-2 text-gray-600">{{ cow.breed|default:"—" }}</td>
+                            <td class="px-4 py-2">
+                                <span class="text-xs font-semibold px-2 py-0.5 rounded-full
+                                    {% if cow.state == 'хэвийн' %}bg-green-100 text-green-700
+                                    {% elif cow.state == 'үхсэн' %}bg-gray-100 text-gray-500
+                                    {% else %}bg-yellow-100 text-yellow-700{% endif %}">
+                                    {{ cow.state }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-2">
+                                <button type="button" onclick="openPanel({{ cow.pk }})"
+                                    class="text-xs text-blue-600 hover:underline font-semibold">Засах</button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Inline edit panel -->
+            <div id="edit-panel" class="hidden mt-4 bg-blue-50 border border-blue-200 rounded-xl p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-bold text-blue-700">Олдсон малын мэдээлэл — Чип / Бирк өөрчлөх</h3>
+                    <button type="button" onclick="closePanel()" class="text-gray-400 hover:text-gray-600 text-lg leading-none">&times;</button>
+                </div>
+                <p id="panel-info" class="text-xs text-gray-500 mb-3"></p>
+                <div id="panel-msg" class="hidden mb-3 px-3 py-2 rounded-lg text-sm font-semibold"></div>
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Бирк дугаар</label>
+                        <input id="panel-birk" type="text" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-400 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Чип дугаар</label>
+                        <input id="panel-chip" type="text" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-400 focus:outline-none">
+                    </div>
+                </div>
+                <div class="flex justify-end mb-4">
+                    <button type="button" onclick="savePanel()" class="bg-green-600 text-white px-6 py-2 rounded-lg text-sm font-semibold hover:bg-green-700">Шинэчлэх</button>
+                </div>
+                <div id="panel-history" class="hidden border-t border-blue-200 pt-4">
+                    <h4 class="text-xs font-bold text-gray-500 uppercase mb-2">Өөрчлөлтийн түүх</h4>
+                    <table class="w-full text-sm">
+                        <thead class="bg-white text-xs text-gray-500">
+                            <tr>
+                                <th class="px-3 py-2 text-left">Огноо</th>
+                                <th class="px-3 py-2 text-left">Хуучин бирк</th>
+                                <th class="px-3 py-2 text-left">Хуучин чип</th>
+                                <th class="px-3 py-2 text-left">Өөрчлөлт</th>
+                                <th class="px-3 py-2 text-left">Хийсэн хүн</th>
+                            </tr>
+                        </thead>
+                        <tbody id="panel-history-body" class="divide-y divide-blue-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            {% else %}
+            <p class="text-sm text-gray-400 mt-2">"{{ q }}" гэсэн дугаартай мал олдсонгүй.</p>
+            {% endif %}
+        </div>
+        {% endif %}
     </div>
 
     <!-- Хураангуй -->
@@ -141,4 +240,77 @@
     {% endif %}
 
 </div>
+
+<script>
+const CSRF = '{{ csrf_token }}';
+let currentId = null;
+
+async function openPanel(id) {
+    currentId = id;
+    const panel = document.getElementById('edit-panel');
+    panel.classList.remove('hidden');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    document.getElementById('panel-msg').classList.add('hidden');
+
+    const res = await fetch(`/cow/${id}/id-change/`);
+    const d = await res.json();
+    document.getElementById('panel-birk').value = d.birk;
+    document.getElementById('panel-chip').value = d.chip;
+    document.getElementById('panel-info').textContent = d.info;
+
+    const histBody = document.getElementById('panel-history-body');
+    const histDiv  = document.getElementById('panel-history');
+    if (d.history.length) {
+        histBody.innerHTML = d.history.map(h => `
+            <tr class="hover:bg-blue-50">
+                <td class="px-3 py-2 text-gray-500">${h.change_date}</td>
+                <td class="px-3 py-2 font-mono">${h.old_birk || '—'}</td>
+                <td class="px-3 py-2 font-mono">${h.old_chip || '—'}</td>
+                <td class="px-3 py-2 text-gray-600">${h.reason}</td>
+                <td class="px-3 py-2 text-gray-600">${h.changed_by}</td>
+            </tr>`).join('');
+        histDiv.classList.remove('hidden');
+    } else {
+        histDiv.classList.add('hidden');
+    }
+}
+
+function closePanel() {
+    document.getElementById('edit-panel').classList.add('hidden');
+    currentId = null;
+}
+
+async function savePanel() {
+    if (!currentId) return;
+    const birk = document.getElementById('panel-birk').value.trim();
+    const chip  = document.getElementById('panel-chip').value.trim();
+    const fd = new FormData();
+    fd.append('birk', birk); fd.append('chip', chip);
+    const res = await fetch(`/cow/${currentId}/id-change/`, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': CSRF },
+        body: fd,
+    });
+    const d = await res.json();
+    const msg = document.getElementById('panel-msg');
+    msg.classList.remove('hidden', 'bg-green-100', 'text-green-700', 'bg-blue-100', 'text-blue-700');
+    if (d.changed) {
+        msg.classList.add('bg-green-100', 'text-green-700');
+        msg.textContent = 'Амжилттай өөрчлөгдлөө.';
+        // Хүснэгтийн мөрийг шинэчилнэ
+        document.querySelectorAll('[onclick="openPanel(' + currentId + ')"]').forEach(btn => {
+            const row = btn.closest('tr');
+            if (row) {
+                const tds = row.querySelectorAll('td');
+                if (tds[0]) tds[0].textContent = d.chip || '—';
+                if (tds[1]) tds[1].textContent = d.birk || '—';
+            }
+        });
+        await openPanel(currentId);
+    } else {
+        msg.classList.add('bg-blue-100', 'text-blue-700');
+        msg.textContent = 'Өөрчлөлт хийгдсэнгүй.';
+    }
+}
+</script>
 {% endblock %}

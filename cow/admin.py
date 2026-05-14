@@ -9,7 +9,7 @@ from django.utils.html import format_html
 from import_export import resources, fields
 from import_export.widgets import ForeignKeyWidget
 from import_export.admin import ImportExportModelAdmin
-from .models import Users, Herd, SireGroup, Breed, Color, Cow, Insemination, HealthRecord, WeightLog, IDHistory, LivestockExit, Diagnosis, Vaccine, Parasite, OtherAnimal, HerdPregnancyColor
+from .models import Users, Herd, SireGroup, Breed, Color, Cow, Insemination, HealthRecord, WeightLog, IDHistory, LivestockExit, Diagnosis, Vaccine, Parasite, OtherAnimal, HerdPregnancyColor, BreedingWorker, PregnancyCheck
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
@@ -206,12 +206,24 @@ class CowAdmin(ImportExportModelAdmin): # Энгийн admin цонхноос ex
     # Хайлт хийхдээ одоогийн болон хуучин биркээр хайх боломжтой болгох
     search_fields = ('birk', 'chip', 'id_history__old_birk')
 
+@admin.register(BreedingWorker)
+class BreedingWorkerAdmin(admin.ModelAdmin):
+    list_display = ('name', 'phone', 'note')
+    search_fields = ('name',)
+
 @admin.register(Insemination)
 class InseminationAdmin(admin.ModelAdmin):
     autocomplete_fields = ['cow']
-    list_display = ('cow', 'insemination_type', 'date', 'semen_code', 'sire_group')
-    list_filter = ('insemination_type', 'date')
+    list_display = ('cow', 'insemination_type', 'date', 'performed_by', 'semen_code', 'sire_group')
+    list_filter = ('insemination_type', 'date', 'performed_by')
     search_fields = ('cow__chip', 'semen_code')
+
+@admin.register(PregnancyCheck)
+class PregnancyCheckAdmin(admin.ModelAdmin):
+    list_display = ('insemination', 'check_date', 'checked_by', 'result', 'pregnancy_months')
+    list_filter = ('result', 'checked_by', 'check_date')
+    search_fields = ('insemination__cow__chip',)
+    autocomplete_fields = ['insemination']
 
 @admin.register(HealthRecord)
 class HealthRecordAdmin(admin.ModelAdmin):

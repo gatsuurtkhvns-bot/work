@@ -3,11 +3,22 @@ from django.utils import timezone
 from dateutil.relativedelta import relativedelta
 from decimal import Decimal
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator
 from django.contrib.auth.models import AbstractUser
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, post_delete
 from django.dispatch import receiver
 import os
 from datetime import date, timedelta
+from PIL import Image
+
+def _resize_image(path, max_size=1200, quality=85):
+    try:
+        img = Image.open(path)
+        if img.width > max_size or img.height > max_size:
+            img.thumbnail((max_size, max_size), Image.LANCZOS)
+            img.save(path, 'JPEG', quality=quality)
+    except Exception:
+        pass
 
 class Users(AbstractUser): # AbstractUser-аас удамшуулна
     user_permissions = models.ManyToManyField(
@@ -158,14 +169,30 @@ class HerdPregnancyColor(models.Model):
         return f"{self.herd} | {self.month_from}–{self.month_to} сар | {self.color}"
 
 
+class SireGroupMembership(models.Model):
+    sire_group = models.ForeignKey('SireGroup', on_delete=models.CASCADE, related_name='memberships')
+    bull       = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='memberships')
+    joined_at  = models.DateTimeField(auto_now_add=True, verbose_name="Сүрэгт орсон огноо")
+
+    class Meta:
+        unique_together = ('sire_group', 'bull')
+        ordering = ['-joined_at']
+        verbose_name = "Бухын сүргийн гишүүнчлэл"
+
 class SireGroup(models.Model):
     name = models.CharField(max_length=100, verbose_name="Бухын сүргийн нэр")
-    # Нэг сүрэгт олон бух байж болно, нэг бух олон сүрэгт орж болно
-    bulls = models.ManyToManyField('Cow', limit_choices_to={'gender': 'Эр'}, related_name='sire_groups')
+    bulls = models.ManyToManyField(
+        'Cow',
+        through='SireGroupMembership',
+        limit_choices_to={'gender': 'Эр'},
+        related_name='sire_groups'
+    )
     description = models.TextField(blank=True)
+
     class Meta:
         verbose_name = "Бух сүрэг"
         verbose_name_plural = "Бух сүрэг зб"
+
     def __str__(self):
         return self.name    
     
@@ -224,12 +251,21 @@ class Cow(models.Model):
 
     # Хэрэв эцэг нь тодорхойгүй, бүлэг бухнаас гарсан бол (Байгалийн сүрэг)
     sire_group = models.ForeignKey(
-        'SireGroup', 
-        on_delete=models.SET_NULL, 
-        null=True, 
-        blank=True, 
+        'SireGroup',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name='calves',
         verbose_name="Эцэг бухын сүрэг"
+    )
+    sire = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        limit_choices_to={'gender': 'Эр'},
+        related_name='offspring',
+        verbose_name="Аав бух (тодорхой)"
     )
 
     # Хэрэв зохиомол хээлтүүлэг бол (Үрийн мэдээлэл хадгалах)
@@ -250,6 +286,19 @@ class Cow(models.Model):
         choices=BREEDING_METHODS,
         default='NAT',
         verbose_name="Хээлтүүлгийн арга"
+    )
+
+    MALE_PURPOSE_CHOICES = [
+        ('undecided', 'Шийдэгдээгүй'),
+        ('bull',      'Үржүүлгийн бух'),
+        ('castrated', 'Засагдсан'),
+        ('slaughter', 'Нядалгааны зориулалт'),
+    ]
+    male_purpose = models.CharField(
+        max_length=10,
+        choices=MALE_PURPOSE_CHOICES,
+        default='undecided',
+        verbose_name="Эр малын зориулалт"
     )
 
     class Meta:
@@ -309,22 +358,28 @@ class Cow(models.Model):
     def save(self, *args, **kwargs):
         # Зөвхөн шинээр тугал (бичлэг) үүсэж байгаа үед ажиллана
         if not self.pk and self.mother:
-            # Эхийнх нь хамгийн сүүлийн хээлтүүлгийн түүхийг харна
-            # 'inseminations' нь Insemination модел дээрх related_name байх ёстой
             last_insemination = self.mother.inseminations.order_by('-date').first()
-            
             if last_insemination:
                 if last_insemination.insemination_type == 'ai':
-                    # ЗОХИОМОЛ: Сүрэг холбохгүй, үрийн кодыг хадгална
                     self.breeding_method = 'AI'
                     self.semen_id = last_insemination.semen_code
-                    self.sire_group = None 
+                    self.sire_group = None
                 else:
-                    # БАЙГАЛИЙН: Хээлтүүлэгт бүртгэгдсэн сүргийг шууд холбоно
                     self.breeding_method = 'NAT'
                     self.sire_group = last_insemination.sire_group
                     self.semen_id = None
+
+        # Эцэг бух тодорхой байвал түүний хамгийн сүүлд бүртгэгдсэн сүргийг оноох
+        if self.sire_id:
+            latest_membership = SireGroupMembership.objects.filter(
+                bull_id=self.sire_id
+            ).order_by('-joined_at').first()
+            if latest_membership:
+                self.sire_group = latest_membership.sire_group
+
         super().save(*args, **kwargs)
+        if self.picture:
+            _resize_image(self.picture.path)
 
     herd = models.ForeignKey('Herd', on_delete=models.PROTECT, related_name='cattle', verbose_name="Харьяалагдах суурь", null=True)
     breed = models.ForeignKey('Breed', on_delete=models.PROTECT, verbose_name="Үүлдэр", null=True)
@@ -367,11 +422,25 @@ class IDHistory(models.Model):
         verbose_name = "Дугаар солилтын түүх"
         verbose_name_plural = "Дугаар солилтын түүхүүд"
 
+class BreedingWorker(models.Model):
+    name  = models.CharField(max_length=100, verbose_name="Нэр")
+    phone = models.CharField(max_length=20, blank=True, verbose_name="Утас")
+    note  = models.CharField(max_length=255, blank=True, verbose_name="Тэмдэглэл")
+
+    class Meta:
+        verbose_name = "Хээлийн ажилтан"
+        verbose_name_plural = "Хээлийн ажилтнууд"
+
+    def __str__(self):
+        return self.name
+
+
 class Insemination(models.Model):
     TYPE_CHOICES = [('natural', 'Байгалийн'), ('ai', 'Зохиомол')]
     cow = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='inseminations', limit_choices_to={'gender': 'эм'}, verbose_name="Үнээ")
     insemination_type = models.CharField(max_length=10, choices=TYPE_CHOICES, verbose_name="Хээлтүүлгийн төрөл")
     date = models.DateField(verbose_name="Хээлтүүлсэн огноо")
+    performed_by = models.ForeignKey('BreedingWorker', on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Хээлийн ажилтан")
     sire_group = models.ForeignKey('SireGroup', on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Бухын сүрэг")
     semen_code = models.CharField(max_length=100, blank=True, null=True, verbose_name="Үрийн код / бухын чип")
     source_company = models.CharField(max_length=100, blank=True, null=True, verbose_name="Компани")
@@ -381,12 +450,12 @@ class Insemination(models.Model):
         default='Хүлээгдэж буй',
         verbose_name="Үр дүн"
     )
+
     class Meta:
         verbose_name = "Хээлтүүлэг"
         verbose_name_plural = "Хээлтүүлэг бүртгэл"
 
     def clean(self):
-        # Логик шалгалтыг энд хийнэ
         if self.insemination_type == 'ai' and self.sire_group:
             raise ValidationError("Зохиомол хээлтүүлэгт сүрэг сонгохгүй.")
         if self.insemination_type == 'natural' and not self.sire_group:
@@ -394,6 +463,28 @@ class Insemination(models.Model):
 
     def __str__(self):
         return f"{self.cow.chip} - {self.get_insemination_type_display()}"
+
+
+class PregnancyCheck(models.Model):
+    insemination = models.ForeignKey(Insemination, on_delete=models.CASCADE, related_name='pregnancy_checks', verbose_name="Хээлтүүлэг")
+    checked_by   = models.ForeignKey('BreedingWorker', on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Шалгасан ажилтан")
+    check_date   = models.DateField(verbose_name="Шалгасан огноо")
+    result       = models.CharField(
+        max_length=20,
+        choices=[('Хүлээгдэж буй', 'Хүлээгдэж буй'), ('Эерэг', 'Эерэг'), ('Сөрөг', 'Сөрөг')],
+        verbose_name="Үр дүн"
+    )
+    pregnancy_months = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Хээлийн сар",
+        validators=[MaxValueValidator(12)])
+    vet_instruction  = models.TextField(blank=True, verbose_name="Малын эмчид өгөх зааварчилгаа")
+
+    class Meta:
+        verbose_name = "Хээл шалгалт"
+        verbose_name_plural = "Хээл шалгалтын бүртгэл"
+        ordering = ['-check_date']
+
+    def __str__(self):
+        return f"{self.insemination.cow.chip} - {self.check_date} - {self.result}"
 
 class Diagnosis(models.Model):
     name = models.CharField(max_length=200, verbose_name="Оношийн нэр")
@@ -516,8 +607,13 @@ def get_upload_path(instance, filename):
 
 class HealthRecordImage(models.Model):
     record = models.ForeignKey(HealthRecord, related_name='health_images', on_delete=models.CASCADE)
-    image = models.ImageField(upload_to=get_upload_path) 
+    image = models.ImageField(upload_to=get_upload_path)
     caption = models.CharField(max_length=255, null=True, blank=True, verbose_name="Зургийн тайлбар")
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.image:
+            _resize_image(self.image.path)
     
 class WeightLog(models.Model):
     cattle = models.ForeignKey('Cow', on_delete=models.CASCADE, related_name='weights', verbose_name="Чип №")
@@ -584,8 +680,13 @@ def get_img_upload_path(instance, filename):
 
 class LivestockExitImage(models.Model):
     record  = models.ForeignKey(LivestockExit, related_name='exit_images', on_delete=models.CASCADE)
-    image = models.ImageField(upload_to=get_img_upload_path) 
+    image = models.ImageField(upload_to=get_img_upload_path)
     caption = models.CharField(max_length=255, null=True, blank=True, verbose_name="Зургийн тайлбар")
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.image:
+            _resize_image(self.image.path)
 
 # Шинэ Тугаллалтын хүснэгт
 class CalvingRecord(models.Model):
@@ -652,6 +753,22 @@ def handle_cow_status_on_health_record(sender, instance, **kwargs):
             cow_obj.save()
 
 
+def _delete_file(path):
+    if path and os.path.isfile(path):
+        os.remove(path)
 
+@receiver(post_delete, sender=Cow)
+def cow_delete_picture(sender, instance, **kwargs):
+    if instance.picture:
+        _delete_file(instance.picture.path)
 
+@receiver(post_delete, sender=HealthRecordImage)
+def health_image_delete(sender, instance, **kwargs):
+    if instance.image:
+        _delete_file(instance.image.path)
+
+@receiver(post_delete, sender=LivestockExitImage)
+def exit_image_delete(sender, instance, **kwargs):
+    if instance.image:
+        _delete_file(instance.image.path)
 
